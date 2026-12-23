@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Languages, Sun } from 'lucide-react';
-import { Moon } from '@/components/brand/icons';
+import { ChevronDown, Languages, Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Badge, Skeleton } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
 import { toast } from '@/components/ui/toaster';
 import { isApiError } from '@/lib/api/client';
-import type { RestartInput } from '../admin-repository';
+import type { AdminHealth, RestartInput } from '../admin-repository';
 import { cell, PagedTable, PageHeader, Panel, Select } from '../components';
-import { useAdminEvents, useAdminJobs, useAdminOperations, useRestart } from '../queries';
+import {
+  useAdminEvents,
+  useAdminHealth,
+  useAdminJobs,
+  useAdminOperations,
+  useRestart,
+} from '../queries';
 import { ReasonDialog } from '../reason-dialog';
+import { WORK_TONE } from '../status';
 import { useWhen } from '../use-when';
 
 const VIEWS = ['events', 'operations', 'jobs'] as const;
@@ -27,6 +35,11 @@ type Work = { name: string } & (
 );
 type State<V extends keyof typeof STATES> = (typeof STATES)[V][number];
 
+function WorkBadge({ state }: { state: State<keyof typeof STATES> }) {
+  const { t } = useTranslation();
+  return <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>;
+}
+
 function Events({
   service,
   state,
@@ -43,6 +56,7 @@ function Events({
       label={t('admin.work.views.events')}
       columns={[
         t('admin.work.event'),
+        t('admin.users.columns.status'),
         t('admin.work.error'),
         t('admin.work.attempts'),
         t('admin.audit.columns.at'),
@@ -51,19 +65,24 @@ function Events({
       query={useAdminEvents({ service, status: state })}
       empty={t('admin.work.none')}
       row={(event) => (
-        <tr key={event.event_id}>
+        <tr key={event.event_id} className="hover:bg-surface-muted/60">
           <td className={cell}>
             <span className="block font-semibold">{event.event_type}</span>
             {event.trip_id && (
               <Link
                 to={`/trips/${event.trip_id}`}
-                className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground"
               >
                 {t('admin.work.openTrip')}
               </Link>
             )}
           </td>
-          <td className={`${cell} break-all`}>{event.error ?? t('admin.work.noError')}</td>
+          <td className={cell}>
+            <WorkBadge state={state} />
+          </td>
+          <td className={`${cell} min-w-48 break-words`}>
+            {event.error ?? t('admin.work.noError')}
+          </td>
           <td className={`${cell} tabular-nums`}>{event.attempt_count}</td>
           <td className={`${cell} whitespace-nowrap tabular-nums`}>{when(event.created_at)}</td>
           <td className={cell}>
@@ -101,6 +120,7 @@ function Operations({
       label={t('admin.work.views.operations')}
       columns={[
         t('admin.work.operation'),
+        t('admin.users.columns.status'),
         t('admin.audit.columns.actor'),
         t('admin.work.attempts'),
         t('admin.audit.columns.at'),
@@ -109,15 +129,18 @@ function Operations({
       query={useAdminOperations({ state })}
       empty={t('admin.work.none')}
       row={(operation) => (
-        <tr key={operation.operation_id}>
+        <tr key={operation.operation_id} className="hover:bg-surface-muted/60">
           <td className={cell}>
             <span className="block font-semibold">{operation.type}</span>
             <Link
               to={`/trips/${operation.trip_id}`}
-              className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground"
             >
               {operation.trip_name ?? t('admin.work.openTrip')}
             </Link>
+          </td>
+          <td className={cell}>
+            <WorkBadge state={state} />
           </td>
           <td className={cell}>
             {operation.actor_name ?? operation.actor_user_id ?? t('admin.work.system')}
@@ -157,6 +180,7 @@ function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jo
       label={t('admin.work.views.jobs')}
       columns={[
         t('admin.work.kind'),
+        t('admin.users.columns.status'),
         t('admin.work.error'),
         t('admin.work.attempts'),
         t('admin.audit.columns.at'),
@@ -164,9 +188,12 @@ function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jo
       query={useAdminJobs({ state, ...(kind ? { kind } : {}) })}
       empty={t('admin.work.none')}
       row={(job) => (
-        <tr key={job.id}>
+        <tr key={job.id} className="hover:bg-surface-muted/60">
           <td className={`${cell} font-semibold`}>{t(`admin.work.kinds.${job.kind}`)}</td>
-          <td className={`${cell} break-all`}>{job.error ?? t('admin.work.noError')}</td>
+          <td className={cell}>
+            <WorkBadge state={state} />
+          </td>
+          <td className={`${cell} min-w-48 break-words`}>{job.error ?? t('admin.work.noError')}</td>
           <td className={`${cell} tabular-nums`}>{job.attempt_count}</td>
           <td className={`${cell} whitespace-nowrap tabular-nums`}>{when(job.created_at)}</td>
         </tr>
@@ -209,10 +236,45 @@ function RestartDialog({ work, onClose }: { work: Work; onClose: () => void }) {
   );
 }
 
+type Failed = ReturnType<typeof failedByGroup>;
+/** Undefined where the figure could not be read. */
+function failedByGroup(health: AdminHealth | undefined) {
+  const events = SERVICES.map((id) => [id, health?.events[id]?.failed] as const);
+  const jobs = KINDS.map((id) => [id, health?.jobs?.[id].failed] as const);
+  const sum = (rows: readonly (readonly [string, number | undefined])[]) =>
+    rows.some(([, count]) => count === undefined)
+      ? undefined
+      : rows.reduce((total, [, count]) => total + (count ?? 0), 0);
+  return {
+    service: Object.fromEntries(events) as Record<(typeof SERVICES)[number], number | undefined>,
+    kind: Object.fromEntries(jobs) as Record<(typeof KINDS)[number], number | undefined>,
+    view: { events: sum(events), operations: health?.operations?.needs_review, jobs: sum(jobs) },
+  };
+}
+function firstFailed({ service, view }: Failed): Record<string, string> {
+  const source = SERVICES.find((id) => service[id]);
+  if (source) return { view: 'events', service: source };
+  if (view.operations) return { view: 'operations' };
+  return view.jobs ? { view: 'jobs' } : { view: 'events' };
+}
+
 export function AdminWorkPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const [work, setWork] = useState<Work | null>(null);
+  const health = useAdminHealth();
+  // Opened from the menu: start where something failed instead of on an empty list. The choice
+  // goes into the address, so running one item again does not move the operator elsewhere.
+  const chosen = params.has('view') || params.has('service');
+  const failed = failedByGroup(health.data);
+  const first = health.isPending ? undefined : firstFailed(failed);
+  const ready = chosen || first !== undefined;
+  useEffect(() => {
+    if (chosen || !first) return;
+    setParams((current) => new URLSearchParams([...current, ...Object.entries(first)]), {
+      replace: true,
+    });
+  }, [chosen, first, setParams]);
   const pick = <T extends string>(key: string, values: readonly T[]) =>
     values.find((value) => value === params.get(key));
   const view = pick('view', VIEWS) ?? 'events';
@@ -234,6 +296,8 @@ export function AdminWorkPage() {
       },
       { replace: true },
     );
+  const counted = (name: string, count: number | undefined) =>
+    count ? t('admin.work.withFailed', { name, count }) : name;
   const field = (key: string, value: string, options: [string, string][], label: string) => (
     <div className="grid w-full gap-1.5 sm:w-auto">
       <Label htmlFor={`work-${key}`}>{label}</Label>
@@ -249,19 +313,25 @@ export function AdminWorkPage() {
   return (
     <>
       <PageHeader title={t('admin.work.title')} body={t('admin.work.body')} />
-      <Panel aria-label={t('admin.work.title')}>
-        <div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+      <Panel>
+        <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3">
           {field(
             'view',
             view,
-            VIEWS.map((value) => [value, t(`admin.work.views.${value}`)]),
+            VIEWS.map((value) => [
+              value,
+              counted(t(`admin.work.views.${value}`), failed.view[value]),
+            ]),
             t('admin.work.view'),
           )}
           {view === 'events' &&
             field(
               'service',
               service,
-              SERVICES.map((value) => [value, t(`admin.overview.service.${value}.name`)]),
+              SERVICES.map((value) => [
+                value,
+                counted(t(`admin.overview.service.${value}.name`), failed.service[value]),
+              ]),
               t('admin.work.service'),
             )}
           {view === 'jobs' &&
@@ -270,7 +340,10 @@ export function AdminWorkPage() {
               kind ?? '',
               [
                 ['', t('admin.work.anyKind')],
-                ...KINDS.map((value): [string, string] => [value, t(`admin.work.kinds.${value}`)]),
+                ...KINDS.map((value): [string, string] => [
+                  value,
+                  counted(t(`admin.work.kinds.${value}`), failed.kind[value]),
+                ]),
               ],
               t('admin.work.kind'),
             )}
@@ -281,7 +354,12 @@ export function AdminWorkPage() {
             t('admin.users.columns.status'),
           )}
         </div>
-        {view === 'events' ? (
+        {!ready ? (
+          <div className="grid gap-2 p-5" role="status" aria-label={t('common.loading')}>
+            <Skeleton className="h-11" />
+            <Skeleton className="h-11" />
+          </div>
+        ) : view === 'events' ? (
           <Events service={service} state={states.events} onRestart={setWork} />
         ) : view === 'operations' ? (
           <Operations state={states.operations} onRestart={setWork} />

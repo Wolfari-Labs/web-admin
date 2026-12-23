@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { DropdownMenu as Menu } from 'radix-ui';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const DropdownMenu = Menu.Root;
@@ -45,6 +46,26 @@ export function DropdownMenuRadioItem({
       {children}
       <Menu.ItemIndicator className="ml-auto text-primary">●</Menu.ItemIndicator>
     </Menu.RadioItem>
+  );
+}
+
+export function DropdownMenuCheckboxItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Menu.CheckboxItem>) {
+  return (
+    <Menu.CheckboxItem className={cn(itemClass, 'group', className)} {...props}>
+      <span
+        aria-hidden="true"
+        className="grid size-5 shrink-0 place-items-center rounded-sm border border-muted-foreground group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary"
+      >
+        <Menu.ItemIndicator>
+          <Check className="text-primary-foreground!" strokeWidth={3} />
+        </Menu.ItemIndicator>
+      </span>
+      {children}
+    </Menu.CheckboxItem>
   );
 }
 

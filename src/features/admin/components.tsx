@@ -1,54 +1,69 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ShieldCheck } from 'lucide-react';
-import { Search } from '@/components/brand/icons';
+import { ArrowLeft, Search, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge, Skeleton } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/states';
 import { cn } from '@/lib/utils';
-import type { AdminOverview, AdminUser, Page, TripStatus, UserStatus } from './admin-repository';
+import type { AdminOverview, AdminUser, Page, TripStatus } from './admin-repository';
+import { SERVICE_TONE, TRIP_TONE, USER_TONE } from './status';
 
 export function PageHeader({
   title,
   body,
+  back,
   children,
 }: {
+  back?: { to: string; label: string };
   title: string;
   body?: string;
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink">{title}</h1>
-        {body && <p className="text-sm text-muted-foreground">{body}</p>}
+    <div className="mb-5">
+      {back && (
+        <Link
+          to={back.to}
+          className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid min-w-0 gap-0.5">
+          <h1 className="font-display text-2xl leading-tight font-bold break-words text-ink">
+            {title}
+          </h1>
+          {body && <p className="break-words text-muted-foreground">{body}</p>}
+        </div>
+        {children}
       </div>
-      {children}
     </div>
   );
 }
 
 export function Panel({ className, ...props }: ComponentProps<'section'>) {
   return (
-    <section className={cn('rounded-md border border-border bg-surface', className)} {...props} />
+    <section
+      className={cn(
+        'overflow-hidden rounded-lg border border-border bg-surface shadow-card',
+        className,
+      )}
+      {...props}
+    />
   );
 }
-
-const STATUS_TONE = {
-  ACTIVE: 'success',
-  LOCKED: 'danger',
-  DELETION_PENDING: 'warning',
-  ANONYMIZED: 'neutral',
-} as const satisfies Record<UserStatus, string>;
 
 export function UserBadges({ user }: { user: Pick<AdminUser, 'status' | 'system_role'> }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex flex-wrap gap-1.5">
-      <Badge tone={STATUS_TONE[user.status]}>{t(`admin.users.status.${user.status}`)}</Badge>
+      <Badge tone={USER_TONE[user.status]}>{t(`admin.users.status.${user.status}`)}</Badge>
       {user.system_role === 'ADMIN' && (
-        <Badge tone="info">
+        <Badge tone="special">
           <ShieldCheck className="size-3" aria-hidden="true" />
           {t('admin.users.operator')}
         </Badge>
@@ -57,44 +72,72 @@ export function UserBadges({ user }: { user: Pick<AdminUser, 'status' | 'system_
   );
 }
 
-const TRIP_TONE = {
-  ACTIVE: 'success',
-  ARCHIVED: 'neutral',
-  DELETED: 'danger',
-} as const satisfies Record<TripStatus, string>;
-
 export function TripBadge({ status }: { status: TripStatus }) {
   const { t } = useTranslation();
   return <Badge tone={TRIP_TONE[status]}>{t(`admin.trips.status.${status}`)}</Badge>;
 }
 
-const SERVICES = ['identity', 'trip', 'travel', 'finance', 'automation'] as const;
-const STATE_TONE = { up: 'success', down: 'danger', unknown: 'neutral' } as const;
+const SERVICES = ['identity', 'trip', 'finance', 'travel', 'automation'] as const;
+const STATE_ORDER = { down: 0, unknown: 1, up: 2 } as const;
 
-export function ServicesPanel({ services }: { services: AdminOverview['services'] }) {
+/** What each service does for users comes first; one that is down moves to the top. */
+export function ServicesPanel({
+  services,
+  className,
+}: {
+  services: AdminOverview['services'];
+  className?: string;
+}) {
   const { t } = useTranslation();
+  const sorted = [...SERVICES].sort((a, b) => STATE_ORDER[services[a]] - STATE_ORDER[services[b]]);
   return (
-    <Panel aria-labelledby="admin-services">
-      <h2 id="admin-services" className="px-4 pt-4 pb-2 text-base font-bold text-ink">
-        {t('admin.overview.services')}
-      </h2>
-      <ul className="divide-y divide-border">
-        {SERVICES.map((name) => (
-          <li key={name} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="grid">
-              <span className="text-sm font-semibold">
-                {t(`admin.overview.service.${name}.name`)}
+    <Section id="admin-services" title={t('admin.overview.services')} className={className}>
+      <ul className="flex flex-1 flex-col divide-y divide-border">
+        {sorted.map((name) => {
+          const state = services[name];
+          return (
+            <li key={name} className="flex flex-1 items-center gap-3 px-5 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block text-ink">
+                  {t(`admin.overview.service.${name}.purpose`)}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {t(`admin.overview.service.${name}.name`)}
+                </span>
               </span>
-              <span className="text-sm text-muted-foreground">
-                {t(`admin.overview.service.${name}.purpose`)}
-              </span>
-            </span>
-            <Badge tone={STATE_TONE[services[name]]}>
-              {t(`admin.overview.state.${services[name]}`)}
-            </Badge>
-          </li>
-        ))}
+
+              <Badge tone={SERVICE_TONE[state]}>{t(`admin.overview.state.${state}`)}</Badge>
+            </li>
+          );
+        })}
       </ul>
+    </Section>
+  );
+}
+
+/** A card with a title row. The body sets its own padding, so tables can reach the edges. */
+export function Section({
+  id,
+  title,
+  aside,
+  className,
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Panel aria-labelledby={id} className={cn('flex min-w-0 flex-col', className)}>
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-2">
+        <h2 id={id} className="font-display text-base font-semibold text-ink">
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
     </Panel>
   );
 }
@@ -102,11 +145,11 @@ export function ServicesPanel({ services }: { services: AdminOverview['services'
 /** Label and value pairs. */
 export function Facts({ items }: { items: [label: string, value: ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-8 gap-y-4 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="grid grid-cols-1 gap-x-8 gap-y-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
       {items.map(([label, value]) => (
         <div key={label} className="grid content-start gap-1">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-semibold break-words tabular-nums">{value}</dd>
+          <dd className="font-medium break-words tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -141,7 +184,7 @@ export function SearchBox({
   );
 }
 
-export const cell = 'px-4 py-2.5 align-middle';
+export const cell = 'px-5 py-2.5 align-middle';
 
 /** Table shell with loading, error, empty and "load more" states. Scrolls sideways on phones. */
 export function PagedTable<T>({
@@ -199,10 +242,10 @@ export function PagedTable<T>({
         aria-busy={query.isPlaceholderData || undefined}
       >
         <table aria-label={label} className="w-full min-w-[44rem] text-left text-sm">
-          <thead className="bg-surface-muted text-xs text-muted-foreground">
+          <thead className="border-b border-border bg-surface-muted/60 text-xs text-muted-foreground">
             <tr>
               {columns.map((column) => (
-                <th key={column} scope="col" className="px-4 py-2.5 font-semibold">
+                <th key={column} scope="col" className="px-5 py-2 font-medium">
                   {column}
                 </th>
               ))}
@@ -211,7 +254,7 @@ export function PagedTable<T>({
           <tbody className="divide-y divide-border">{items.map(row)}</tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span role="status" className="text-sm text-muted-foreground tabular-nums">
           {t('admin.table.shown', { count: items.length })}
         </span>
@@ -239,7 +282,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
     <select
       className={cn(
-        'min-h-11 rounded-md border border-input bg-surface px-3 text-sm text-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none',
+        'min-h-10 rounded-md border border-input bg-surface px-3 text-sm text-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none',
         className,
       )}
       {...props}
