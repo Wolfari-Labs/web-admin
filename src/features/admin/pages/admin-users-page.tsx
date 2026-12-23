@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Avatar } from '@/components/ui/avatar';
 import type { UserFilter, UserStatus } from '../admin-repository';
 import { cell, PagedTable, PageHeader, Panel, SearchBox, Select, UserBadges } from '../components';
 import { useUrlFilters } from '../use-url-filters';
@@ -23,8 +24,8 @@ export function AdminUsersPage() {
   return (
     <>
       <PageHeader title={t('admin.users.title')} body={t('admin.users.body')} />
-      <Panel aria-label={t('admin.users.title')}>
-        <div className="flex flex-wrap gap-3 border-b border-border p-4">
+      <Panel>
+        <div className="flex flex-wrap gap-3 border-b border-border px-5 py-3">
           <SearchBox label={t('admin.users.search')} value={text} onChange={setText} />
           <Select
             aria-label={t('admin.users.filter')}
@@ -52,19 +53,28 @@ export function AdminUsersPage() {
           row={(user) => (
             <tr key={user.id} className="hover:bg-surface-muted/60">
               <td className={cell}>
-                <Link
-                  to={`/users/${user.id}`}
-                  className="font-semibold text-ink underline-offset-4 hover:underline"
-                >
-                  {user.full_name}
-                </Link>
-                <span className="block text-muted-foreground">{user.email}</span>
+                <span className="flex items-center gap-3">
+                  <span aria-hidden="true">
+                    <Avatar name={user.full_name} size="sm" />
+                  </span>
+                  <span className="min-w-0">
+                    <Link
+                      to={`/users/${user.id}`}
+                      className="font-medium text-ink underline-offset-4 hover:underline"
+                    >
+                      {user.full_name}
+                    </Link>
+                    <span className="block text-muted-foreground">{user.email}</span>
+                  </span>
+                </span>
               </td>
               <td className={cell}>
                 <UserBadges user={user} />
               </td>
               <td className={cell}>
-                {t(user.email_verified_at ? 'admin.users.verified' : 'admin.users.unverified')}
+                <span className={user.email_verified_at ? 'text-success' : 'text-warning'}>
+                  {t(user.email_verified_at ? 'admin.users.verified' : 'admin.users.unverified')}
+                </span>
               </td>
               <td className={`${cell} whitespace-nowrap tabular-nums`}>
                 {when(user.created_at, false)}

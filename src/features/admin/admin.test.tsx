@@ -64,10 +64,11 @@ describe('admin console', () => {
 
   it('AD-16 shows a service that is down or unchecked without hiding the rest', async () => {
     const user = open('/');
-    expect(await screen.findByText('Không phản hồi', undefined, LONG)).toBeVisible();
-    expect(screen.getByText('Chưa kiểm tra được')).toBeVisible();
-    await user.click(screen.getByRole('link', { name: /Đang khoá\s*1/ }));
-    expect(await screen.findByRole('link', { name: 'Trịnh Quốc Việt' }, LONG)).toBeVisible();
+    expect(await screen.findByText('Automation: Không phản hồi', undefined, LONG)).toBeVisible();
+    expect(screen.getByText('Travel: Chưa kiểm tra được')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: /Tài khoản đang khoá\s*1/ }));
+    const table = await screen.findByRole('table', { name: 'Người dùng' }, LONG);
+    expect(within(table).getByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();
     expect(window.location.search).toBe('?status=LOCKED');
     expect(screen.queryByRole('link', { name: 'Đỗ Gia Bảo' })).not.toBeInTheDocument();
   });
@@ -245,6 +246,117 @@ describe('admin console', () => {
     expect(await screen.findByText('Không có việc nào ở trạng thái này.')).toBeVisible();
   });
 
+  it('marks the open page in the menu, and opens failed work where something failed', async () => {
+    const user = open('/trips', createMockAdminRepository());
+    const menu = await screen.findByRole('navigation', { name: 'Mục quản trị' }, LONG);
+    const trips = within(menu).getByRole('link', { name: 'Chuyến đi' });
+    const work = within(menu).getByRole('link', { name: 'Việc lỗi' });
+    expect(trips).toHaveAttribute('aria-current', 'page');
+    expect(trips).toHaveClass('bg-white/16');
+    expect(work).not.toHaveAttribute('aria-current');
+    expect(work).not.toHaveClass('bg-white/16');
+    await waitFor(() => expect(work).toHaveAccessibleDescription(/^Lỗi: \d+$/));
+    await user.click(work);
+    // Identity has no failed event in the sample data, Trip has one.
+    expect(await screen.findByRole('button', { name: 'Phát lại' }, LONG)).toBeVisible();
+    expect(screen.getByLabelText('Dịch vụ')).toHaveValue('trip');
+    expect(work).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
+    expect(screen.getByRole('button', { name: 'Mở rộng menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(menu).getByRole('link', { name: 'Chuyến đi' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mở rộng menu' }));
+  });
+
+  it('draws the overview from real figures and says what could not be read', async () => {
+    const admin = createMockAdminRepository();
+    const overview = await admin.overview();
+    vi.spyOn(admin, 'overview').mockResolvedValue({ ...overview, trips: null });
+    vi.spyOn(admin, 'providers').mockResolvedValue({
+      ...(await admin.providers()),
+      automation: null,
+    });
+    const user = open('/', admin);
+    const attention = await screen.findByRole('region', { name: /^Cần chú ý/ }, LONG);
+    const issues = await within(attention).findAllByRole('link');
+    // The outage comes first, names who feels it and leads to the page to act on.
+    expect(issues[0]).toHaveAccessibleName(
+      /Khẩn cấp\s*Automation không phản hồi.*Thông báo, nhắc việc/,
+    );
+    expect(issues[0]).toHaveAttribute('href', '/health');
+    await user.click(within(attention).getByRole('button', { name: /^Xem thêm/ }));
+    expect(
+      within(attention).getByText(/Không đọc được: .*nhà cung cấp của Automation/),
+    ).toBeVisible();
+    expect(within(attention).getByRole('link', { name: /1 email chưa gửi được/ })).toHaveAttribute(
+      'href',
+      '/work?view=jobs&kind=EMAIL',
+    );
+    expect(
+      screen.getByRole('link', { name: /Chuyến đi mới, 7 ngày\s*Không lấy được/ }),
+    ).toBeVisible();
+    const growth = screen.getByRole('region', { name: 'Tăng trưởng' });
+    expect(await within(growth).findByRole('slider', { name: 'Chọn ngày' })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/tài khoản mới$/),
+    );
+    await user.click(within(growth).getByRole('button', { name: 'Chuyến đi' }));
+    expect(
+      await within(growth).findByText(
+        (_, element) =>
+          element?.tagName === 'P' && /^\d+\s*chuyến đi mới\s*trong/.test(element.textContent),
+      ),
+    ).toBeVisible();
+    expect(await screen.findByRole('meter', { name: 'Tìm địa điểm' })).toHaveAttribute(
+      'aria-valuenow',
+      '960',
+    );
+    expect(screen.getByText('Không lấy được nhà cung cấp của Automation.')).toBeVisible();
+  });
+
+  it('still shows what is wrong when the account figures cannot be read', async () => {
+    const admin = createMockAdminRepository();
+    const health = await admin.health();
+    vi.spyOn(admin, 'health').mockResolvedValue(health);
+    vi.spyOn(admin, 'overview').mockRejectedValue(new Error('identity is down'));
+    open('/', admin);
+    const attention = await screen.findByRole('region', { name: /^Cần chú ý/ }, LONG);
+    expect(await within(attention).findByText('Automation không phản hồi')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Automation không phản hồi',
+    );
+  });
+
+  it('hides a part of the overview, remembers it and brings it back', async () => {
+    const user = open('/');
+    const services = () => screen.queryByRole('region', { name: 'Dịch vụ' });
+    await waitFor(() => expect(services()).toBeVisible(), LONG);
+    await user.click(screen.getByRole('button', { name: 'Tuỳ chỉnh' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Dịch vụ' }));
+    expect(localStorage.getItem('wolfari.admin.overview.hidden')).toBe('["services"]');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(services()).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Tuỳ chỉnh' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hiện lại tất cả' }));
+    await waitFor(() => expect(services()).toBeVisible());
+  });
+
+  it('lists the newest actions and names a log that did not answer', async () => {
+    const admin = createMockAdminRepository();
+    const audit = admin.audit.bind(admin);
+    vi.spyOn(admin, 'audit').mockImplementation((filter, cursor) =>
+      filter.service === 'finance' ? Promise.reject(new Error('down')) : audit(filter, cursor),
+    );
+    open('/', admin);
+    const recent = await screen.findByRole('region', { name: 'Thao tác gần đây' }, LONG);
+    expect(await within(recent).findByText('Khoá tài khoản')).toBeVisible();
+    expect(within(recent).getByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();
+    expect(within(recent).getByText('Không lấy được nhật ký: Quỹ.')).toBeVisible();
+  });
+
   it('AD-16 marks work that could not be read, never as zero', async () => {
     const admin = createMockAdminRepository();
     const health = await admin.health();
@@ -258,7 +370,7 @@ describe('admin console', () => {
     open('/health', admin);
     const table = await screen.findByRole('table', { name: 'Việc đang chờ và bị lỗi' }, LONG);
     expect(within(table).getAllByText('Không lấy được')).toHaveLength(5);
-    expect(within(table).getByRole('row', { name: /Sự kiện của Identity 0 0/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /Sự kiện của Identity 1 0/ })).toBeVisible();
   });
 
   it('AD-15 switches a provider off with a reason, sending only the known fields', async () => {

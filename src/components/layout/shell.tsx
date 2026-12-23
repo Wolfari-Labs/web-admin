@@ -17,9 +17,12 @@ export function MockModeBanner() {
   const { t } = useTranslation();
   if (!__WOLFARI_DEMO__) return null;
   return (
-    <div className="flex items-center justify-center gap-2 bg-sun-soft px-4 py-1.5 text-center text-sm font-medium text-sun-soft-foreground">
-      <FlaskConical className="size-4 shrink-0" aria-hidden="true" />
+    <aside
+      aria-label={t('common.mockModeNotice')}
+      className="flex items-center justify-center gap-2 border-b border-border bg-surface-muted px-4 py-1 text-center text-xs text-muted-foreground"
+    >
+      <FlaskConical className="size-3.5 shrink-0" aria-hidden="true" />
       {t('common.mockModeNotice')}
-    </div>
+    </aside>
   );
 }

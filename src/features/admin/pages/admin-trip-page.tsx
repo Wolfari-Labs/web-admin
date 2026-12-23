@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/card';
+import { Badge, Skeleton } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/states';
 import type { SupportScope } from '../admin-repository';
 import { Facts, PageHeader, Panel, TripBadge } from '../components';
 import { useAdminTrip, useSupportView } from '../queries';
 import { ReasonDialog } from '../reason-dialog';
+import { FUND_TONE } from '../status';
 import { SupportViewResult } from '../support-view';
 import { useWhen } from '../use-when';
 
@@ -23,9 +23,9 @@ function SupportPanel({ tripId, hasFund }: { tripId: string; hasFund: boolean })
   };
   return (
     <Panel aria-labelledby="admin-support">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div className="grid gap-1">
-          <h2 id="admin-support" className="text-base font-bold text-ink">
+          <h2 id="admin-support" className="text-base font-semibold text-ink">
             {view.data ? t(`admin.support.shown.${view.data.scope}`) : t('admin.support.title')}
           </h2>
           <p className="text-sm text-muted-foreground">{t('admin.support.body')}</p>
@@ -72,13 +72,11 @@ export function AdminTripPage() {
   const trip = query.data;
   return (
     <>
-      <Link
-        to="/trips"
-        className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t('admin.trip.back')}
-      </Link>
+      <PageHeader
+        back={{ to: '/trips', label: t('admin.trip.back') }}
+        title={trip?.name ?? t('admin.trips.title')}
+        body={trip?.id}
+      />
       {query.isPending ? (
         <div className="grid gap-4" role="status" aria-label={t('common.loading')}>
           <Skeleton className="h-14" />
@@ -88,8 +86,7 @@ export function AdminTripPage() {
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <>
-          <PageHeader title={trip.name} body={trip.id} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <Panel aria-label={t('admin.trip.info')}>
               <Facts
                 items={[
@@ -108,7 +105,12 @@ export function AdminTripPage() {
                       t('admin.trips.noOwner')
                     ),
                   ],
-                  [t('admin.trip.fund'), t(`admin.trip.funds.${trip.fund_status}`)],
+                  [
+                    t('admin.trip.fund'),
+                    <Badge key="fund" tone={FUND_TONE[trip.fund_status]}>
+                      {t(`admin.trip.funds.${trip.fund_status}`)}
+                    </Badge>,
+                  ],
                   [t('admin.trip.dates'), `${when(trip.start_at)} – ${when(trip.end_at)}`],
                   [t('admin.trips.members'), trip.member_count],
                   [t('admin.trip.invitations'), trip.pending_invitations],

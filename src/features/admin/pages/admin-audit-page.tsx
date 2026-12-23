@@ -51,8 +51,8 @@ export function AdminAuditPage() {
   return (
     <>
       <PageHeader title={t('admin.audit.title')} body={t('admin.audit.body')} />
-      <Panel aria-label={t('admin.audit.title')}>
-        <div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
+      <Panel>
+        <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3">
           <div className="grid w-full gap-1.5 sm:w-auto">
             <Label htmlFor="audit-service">{t('admin.audit.log')}</Label>
             <Select

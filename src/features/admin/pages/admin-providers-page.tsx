@@ -8,6 +8,7 @@ import { toast } from '@/components/ui/toaster';
 import { isApiError } from '@/lib/api/client';
 import { intlLocale } from '@/lib/format';
 import type { AdminProvider, AdminProviders } from '../admin-repository';
+import { Meter } from '../charts';
 import { PageHeader, Panel } from '../components';
 import { useAdminProviders, useProviderChange } from '../queries';
 import { ReasonDialog } from '../reason-dialog';
@@ -29,7 +30,7 @@ function ProviderState({ provider }: { provider: AdminProvider }) {
       : provider.configured
         ? 'on'
         : 'missing';
-  const tone = { on: 'success', off: 'danger', mock: 'warning', missing: 'warning' } as const;
+  const tone = { on: 'success', off: 'neutral', mock: 'special', missing: 'warning' } as const;
   return <Badge tone={tone[state]}>{t(`admin.providers.state.${state}`)}</Badge>;
 }
 
@@ -129,10 +130,10 @@ function ProviderPanel({
     ],
   ] as const;
   return (
-    <Panel aria-labelledby={id} className="grid content-between gap-4 p-4">
+    <Panel aria-labelledby={id} className="grid content-between gap-4 p-5">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={id} className="text-base font-bold text-ink">
+          <h2 id={id} className="text-base font-semibold text-ink">
             {name}
           </h2>
           <ProviderState provider={provider} />
@@ -145,6 +146,17 @@ function ProviderPanel({
             </div>
           ))}
         </dl>
+        {provider.calls_today !== null && provider.daily_limit !== null && (
+          <Meter
+            label={t('admin.providers.used')}
+            value={provider.calls_today}
+            max={provider.daily_limit}
+            text={new Intl.NumberFormat(intlLocale(i18n.language), {
+              style: 'percent',
+              maximumFractionDigits: 1,
+            }).format(provider.daily_limit ? provider.calls_today / provider.daily_limit : 0)}
+          />
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button

@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { LogOut, Sun } from 'lucide-react';
-import { Moon } from '@/components/brand/icons';
+import { LogOut, Moon, Sun } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -24,10 +23,8 @@ export function AccountMenu() {
   const name = profile?.full_name ?? '';
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full"
-        aria-label={t('auth.account')}
-      >
+      <DropdownMenuTrigger className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted">
+        <span className="sr-only">{t('auth.account')}</span>
         <span aria-hidden="true">
           <Avatar name={name} />
         </span>

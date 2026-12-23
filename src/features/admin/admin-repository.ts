@@ -26,13 +26,13 @@ export type UserStatus = AdminUser['status'];
 type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } }
   ? NonNullable<Q>
   : never;
-export type UserFilter = Pick<Query<'/admin/users'>, 'q' | 'status'>;
-export type TripFilter = Pick<Query<'/admin/trips'>, 'q' | 'status' | 'member_user_id'>;
+export type UserFilter = Pick<Query<'/admin/users'>, 'q' | 'status' | 'limit'>;
+export type TripFilter = Pick<Query<'/admin/trips'>, 'q' | 'status' | 'member_user_id' | 'limit'>;
 export type EventFilter = Omit<Query<'/admin/events'>, 'limit' | 'cursor'>;
 export type EventService = NonNullable<EventFilter['service']>;
 export type OperationFilter = Omit<Query<'/admin/operations'>, 'limit' | 'cursor'>;
 export type JobFilter = Omit<Query<'/admin/jobs'>, 'limit' | 'cursor'>;
-export type AuditFilter = Omit<Query<'/admin/audit-logs'>, 'limit' | 'cursor'>;
+export type AuditFilter = Omit<Query<'/admin/audit-logs'>, 'cursor'>;
 
 export interface Page<T> {
   items: T[];

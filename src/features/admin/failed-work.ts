@@ -14,3 +14,10 @@ export function failedWork({ events, operations, jobs }: AdminHealth): number | 
     jobs.PRICE.failed,
   ].reduce((sum, count) => sum + count, 0);
 }
+
+/** What is still queued, counting only the parts that answered. */
+export function waitingWork({ events, operations, jobs }: AdminHealth): number {
+  const queues = [events.identity, events.trip, events.finance].map((queue) => queue?.pending ?? 0);
+  const kinds = jobs ? Object.values(jobs).map((job) => job.waiting + job.retrying) : [];
+  return [...queues, operations?.recovering ?? 0, ...kinds].reduce((sum, n) => sum + n, 0);
+}

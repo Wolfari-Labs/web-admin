@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useRepositories } from '@/app/repositories';
+import { countPerDay } from './growth';
 import type {
   AdminRepository,
   AuditFilter,
@@ -31,6 +32,7 @@ const all = ['admin'] as const;
 export const adminKeys = {
   all,
   overview: () => [...all, 'overview'] as const,
+  growth: (of: 'users' | 'trips') => [...all, 'growth', of] as const,
   users: (filter: UserFilter) => [...all, 'users', filter] as const,
   user: (id: string) => [...all, 'user', id] as const,
   impact: (id: string) => [...all, 'impact', id] as const,
@@ -41,6 +43,7 @@ export const adminKeys = {
   events: (filter: EventFilter) => [...all, 'events', filter] as const,
   operations: (filter: OperationFilter) => [...all, 'operations', filter] as const,
   jobs: (filter: JobFilter) => [...all, 'jobs', filter] as const,
+  recentActions: () => [...all, 'audit', 'recent'] as const,
   audit: (filter: AuditFilter) => [...all, 'audit', filter] as const,
 };
 const paging = {
@@ -49,11 +52,25 @@ const paging = {
   placeholderData: keepPreviousData,
 };
 
+/** Status is read again every minute while the tab is in view. */
+const REFRESH_MS = 60_000;
+
 export function useAdminOverview() {
   const admin = useAdminRepository();
   return useQuery({
     queryKey: adminKeys.overview(),
     queryFn: ({ signal }) => admin.overview(signal),
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+/** New accounts or trips per day, counted from the list itself. */
+export function useAdminGrowth(of: 'users' | 'trips') {
+  const admin = useAdminRepository();
+  return useQuery({
+    queryKey: adminKeys.growth(of),
+    queryFn: ({ signal }) => countPerDay((cursor) => admin[of]({ limit: 100 }, cursor, signal)),
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -120,6 +137,7 @@ export function useAdminHealth() {
     queryKey: adminKeys.health(),
     queryFn: ({ signal }) => admin.health(signal),
     staleTime: 0,
+    refetchInterval: REFRESH_MS,
   });
 }
 
@@ -165,6 +183,7 @@ export function useAdminProviders() {
     queryKey: adminKeys.providers(),
     queryFn: ({ signal }) => admin.providers(signal),
     staleTime: 0,
+    refetchInterval: REFRESH_MS,
   });
 }
 
@@ -183,6 +202,29 @@ export function useAdminAudit(filter: AuditFilter) {
     queryKey: adminKeys.audit(filter),
     queryFn: ({ pageParam, signal }) => admin.audit(filter, pageParam, signal),
     ...paging,
+  });
+}
+
+const LOGS = ['identity', 'trip', 'finance', 'travel', 'automation'] as const;
+const RECENT = 6;
+
+/** Newest actions of every log together; `unread` names the logs that did not answer. */
+export function useRecentActions() {
+  const admin = useAdminRepository();
+  return useQuery({
+    queryKey: adminKeys.recentActions(),
+    queryFn: async ({ signal }) => {
+      const logs = await Promise.allSettled(
+        LOGS.map((service) => admin.audit({ service, limit: RECENT }, undefined, signal)),
+      );
+      return {
+        items: logs
+          .flatMap((log) => (log.status === 'fulfilled' ? log.value.items : []))
+          .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))
+          .slice(0, RECENT),
+        unread: LOGS.filter((_, i) => logs[i]?.status === 'rejected'),
+      };
+    },
   });
 }
 

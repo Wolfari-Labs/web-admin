@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, LockOpen, LogOut } from 'lucide-react';
+import { LockOpen, LogOut } from 'lucide-react';
 import { Lock } from '@/components/brand/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/card';
@@ -23,13 +23,34 @@ export function AdminUserPage() {
   const actionable = user?.system_role === 'USER';
   return (
     <>
-      <Link
-        to="/users"
-        className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+      <PageHeader
+        back={{ to: '/users', label: t('admin.user.back') }}
+        title={user?.full_name ?? t('admin.users.title')}
+        body={user?.email}
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t('admin.user.back')}
-      </Link>
+        {user && actionable && (
+          <div className="flex flex-wrap gap-2">
+            {user.active_sessions > 0 && (
+              <Button size="sm" variant="outline" onClick={() => setAction('revoke-sessions')}>
+                <LogOut aria-hidden="true" />
+                {t('admin.actions.revoke-sessions.button')}
+              </Button>
+            )}
+            {user.status === 'ACTIVE' && (
+              <Button size="sm" variant="danger" onClick={() => setAction('lock')}>
+                <Lock aria-hidden="true" />
+                {t('admin.actions.lock.button')}
+              </Button>
+            )}
+            {user.status === 'LOCKED' && (
+              <Button size="sm" onClick={() => setAction('unlock')}>
+                <LockOpen aria-hidden="true" />
+                {t('admin.actions.unlock.button')}
+              </Button>
+            )}
+          </div>
+        )}
+      </PageHeader>
       {query.isPending ? (
         <div className="grid gap-4" role="status" aria-label={t('common.loading')}>
           <Skeleton className="h-14" />
@@ -39,33 +60,9 @@ export function AdminUserPage() {
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <>
-          <PageHeader title={user.full_name} body={user.email}>
-            {actionable && (
-              <div className="flex flex-wrap gap-2">
-                {user.active_sessions > 0 && (
-                  <Button size="sm" variant="outline" onClick={() => setAction('revoke-sessions')}>
-                    <LogOut aria-hidden="true" />
-                    {t('admin.actions.revoke-sessions.button')}
-                  </Button>
-                )}
-                {user.status === 'ACTIVE' && (
-                  <Button size="sm" variant="danger" onClick={() => setAction('lock')}>
-                    <Lock aria-hidden="true" />
-                    {t('admin.actions.lock.button')}
-                  </Button>
-                )}
-                {user.status === 'LOCKED' && (
-                  <Button size="sm" onClick={() => setAction('unlock')}>
-                    <LockOpen aria-hidden="true" />
-                    {t('admin.actions.unlock.button')}
-                  </Button>
-                )}
-              </div>
-            )}
-          </PageHeader>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <Panel aria-labelledby="admin-user-account">
-              <h2 id="admin-user-account" className="px-4 pt-4 text-base font-bold text-ink">
+              <h2 id="admin-user-account" className="px-5 pt-4 text-base font-semibold text-ink">
                 {t('admin.user.account')}
               </h2>
               {!actionable && (
@@ -103,7 +100,10 @@ export function AdminUserPage() {
               />
             </Panel>
             <Panel aria-labelledby="admin-user-history">
-              <h2 id="admin-user-history" className="px-4 pt-4 pb-3 text-base font-bold text-ink">
+              <h2
+                id="admin-user-history"
+                className="px-5 pt-4 pb-3 text-base font-semibold text-ink"
+              >
                 {t('admin.user.history')}
               </h2>
               <AuditTable filter={{ target_id: user.id }} empty={t('admin.user.noHistory')} />

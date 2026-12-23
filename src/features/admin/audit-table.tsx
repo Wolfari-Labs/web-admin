@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { AuditFilter } from './admin-repository';
 import { cell, PagedTable } from './components';
+import { actionTone, DOT } from './status';
 import { useWhen } from './use-when';
 import { useAdminAudit } from './queries';
 
@@ -21,12 +22,18 @@ export function AuditTable({ filter, empty }: { filter: AuditFilter; empty: stri
       query={audit}
       empty={empty}
       row={(entry) => (
-        <tr key={entry.id}>
+        <tr key={entry.id} className="hover:bg-surface-muted/60">
           <td className={`${cell} align-top whitespace-nowrap tabular-nums`}>
             {when(entry.occurred_at)}
           </td>
           <td className={`${cell} align-top`}>
-            <span className="block font-semibold">{t(`admin.audit.actions.${entry.action}`)}</span>
+            <span className="flex items-center gap-2 font-semibold">
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${DOT[actionTone(entry.action)]}`}
+              />
+              {t(`admin.audit.actions.${entry.action}`)}
+            </span>
             {entry.detail && <span className="block">{entry.detail}</span>}
             {entry.target.type !== 'USER' && entry.target.type !== 'TRIP' ? (
               <span className="block text-xs break-all text-muted-foreground">

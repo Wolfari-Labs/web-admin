@@ -24,8 +24,8 @@ export function AdminTripsPage() {
   return (
     <>
       <PageHeader title={t('admin.trips.title')} body={t('admin.trips.body')} />
-      <Panel aria-label={t('admin.trips.title')}>
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+      <Panel>
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
           <SearchBox label={t('admin.trips.search')} value={text} onChange={setText} />
           <Select
             aria-label={t('admin.trips.filter')}

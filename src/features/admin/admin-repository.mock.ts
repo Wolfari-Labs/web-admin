@@ -45,7 +45,28 @@ function page<T>(items: T[], cursor?: string): Page<T> {
 }
 
 /** In-memory accounts with the server's rules; every change is written to the audit log. */
-export function createMockAdminRepository(extraUsers = 24): AdminRepository {
+const SAMPLE_TRIPS = [
+  'Nha Trang',
+  'Sa Pa',
+  'Quy Nhơn',
+  'Côn Đảo',
+  'Mộc Châu',
+  'Hạ Long',
+  'Cần Thơ',
+];
+/** A slowly growing month with a weekly rhythm; the same on every load. */
+const DAY_WEIGHTS = Array.from(
+  { length: 30 },
+  (_, ago) => 4 + (30 - ago) * 0.18 + 2 * Math.sin(ago * 0.9),
+);
+const sampleTime = (i: number, of: number) => {
+  let left = ((i + 0.5) / of) * DAY_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
+  const ago = DAY_WEIGHTS.findIndex((weight) => (left -= weight) <= 0);
+  return new Date(Date.now() - Math.max(ago, 0) * 86_400_000 - 60_000).toISOString();
+};
+
+/** `recent` adds sample accounts and trips spread over the last month, for the demo. */
+export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRepository {
   const seeded: typeof USERS = [
     ...USERS,
     ...Array.from({ length: extraUsers }, (_, i): (typeof USERS)[number] => [
@@ -71,6 +92,24 @@ export function createMockAdminRepository(extraUsers = 24): AdminRepository {
       google_linked: i % 2 === 0,
       version: 1,
     }))
+    .concat(
+      Array.from({ length: recent }, (_, i): AdminUserDetail => {
+        const created_at = sampleTime(i, recent);
+        return {
+          id: mockId(1000 + i),
+          full_name: `Thành viên mới ${i + 1}`,
+          email: `moi${i + 1}@example.com`,
+          status: i % 41 === 7 ? 'LOCKED' : i % 29 === 5 ? 'DELETION_PENDING' : 'ACTIVE',
+          system_role: 'USER',
+          active_sessions: i % 3,
+          email_verified_at: i % 6 === 4 ? null : created_at,
+          created_at,
+          last_active_at: i % 3 ? created_at : null,
+          google_linked: i % 2 === 0,
+          version: 1,
+        };
+      }),
+    )
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const operator = { type: 'USER' as const, id: mockId(1), name: 'Điều hành Wolfari' };
   let log: AuditEntry[] = [];
@@ -96,6 +135,25 @@ export function createMockAdminRepository(extraUsers = 24): AdminRepository {
     operation: null,
     fund_status,
   }));
+  const [base] = trips;
+  if (base)
+    trips.unshift(
+      ...Array.from({ length: Math.floor(recent / 3) }, (_, i): AdminTripDetail => {
+        const owner = users.find((user) => user.id === mockId(1000 + i * 2));
+        return {
+          ...base,
+          id: `b0000000-0000-4000-8000-${String(1000 + i).padStart(12, '0')}`,
+          name: `${SAMPLE_TRIPS[i % SAMPLE_TRIPS.length]} – nhóm ${i + 1}`,
+          status: i % 5 === 3 ? 'ARCHIVED' : 'ACTIVE',
+          archived_at: i % 5 === 3 ? '2026-12-20T03:00:00.000Z' : null,
+          owner_user_id: owner?.id ?? null,
+          owner_name: owner?.full_name ?? null,
+          member_count: 2 + (i % 7),
+          created_at: sampleTime(i, Math.floor(recent / 3)),
+        };
+      }),
+    );
+  trips.sort((a, b) => b.created_at.localeCompare(a.created_at));
   let events: (AdminEvent & { service: string })[] = (
     [
       ['trip', 'TripUpdated', 'PUBLISH_FAILED'],
@@ -192,6 +250,13 @@ export function createMockAdminRepository(extraUsers = 24): AdminRepository {
       'Nhiều người báo cáo tài khoản mạo danh.',
       new Date('2026-12-18T02:30:00.000Z'),
     );
+  if (recent) {
+    const [first, second, third] = users.filter((user) => user.system_role === 'USER');
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    if (first) write('USER_SESSIONS_REVOKED', first, 'Chủ tài khoản báo mất điện thoại.', ago(30));
+    if (second) write('USER_UNLOCKED', second, 'Đã xác minh lại chủ tài khoản.', ago(9));
+    if (third) write('USER_SESSIONS_REVOKED', third, 'Có đăng nhập lạ từ thiết bị mới.', ago(2));
+  }
   const find = (id: string) =>
     users.find((user) => user.id === id) ?? fail(404, 'RESOURCE_NOT_FOUND');
 
@@ -204,12 +269,16 @@ export function createMockAdminRepository(extraUsers = 24): AdminRepository {
           active: count((user) => user.status === 'ACTIVE'),
           locked: count((user) => user.status === 'LOCKED'),
           unverified: count((user) => user.status === 'ACTIVE' && !user.email_verified_at),
-          new_last_7_days: 0,
+          new_last_7_days: count(
+            (user) => Date.parse(user.created_at) > Date.now() - 7 * 86_400_000,
+          ),
         },
         trips: {
           active: trips.filter((trip) => trip.status === 'ACTIVE').length,
           archived: trips.filter((trip) => trip.status === 'ARCHIVED').length,
-          new_last_7_days: 0,
+          new_last_7_days: trips.filter(
+            (trip) => Date.parse(trip.created_at) > Date.now() - 7 * 86_400_000,
+          ).length,
         },
         services: {
           identity: 'up',
@@ -362,12 +431,13 @@ export function createMockAdminRepository(extraUsers = 24): AdminRepository {
     },
     async health() {
       const queue = (service: string) => ({
-        pending: 0,
+        pending: { identity: 1, trip: 6, finance: 3 }[service] ?? 0,
         failed: events.filter((row) => row.service === service && row.status === 'FAILED').length,
-        oldest_pending_at: null,
+        oldest_pending_at:
+          service === 'trip' ? new Date(Date.now() - 4 * 60_000).toISOString() : null,
       });
       const count = (kind: AdminJob['kind']) => ({
-        waiting: 0,
+        waiting: { EMAIL: 4, PUSH: 9, REMINDER: 14, PRICE: 7 }[kind],
         retrying: 0,
         failed: jobs.filter((job) => job.kind === kind).length,
       });
