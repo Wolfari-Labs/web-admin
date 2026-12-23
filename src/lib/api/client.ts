@@ -266,6 +266,17 @@ async function withRefresh(path: string, options: RequestOptions, accept: string
   }
   if (options.auth !== false && initial && !sameLogin() && response.ok)
     throw new DOMException('Session changed', 'AbortError');
+  // A denied admin read means this login can no longer read the console. Clear
+  // its cached pages via SessionProvider. A write can be denied for just one target.
+  if (
+    response.status === 403 &&
+    path.startsWith('/admin/') &&
+    (options.method ?? 'GET') === 'GET' &&
+    options.auth !== false &&
+    initial &&
+    sameLogin()
+  )
+    session.clear();
   if (!response.ok) throw await toError(response);
   return response;
 }

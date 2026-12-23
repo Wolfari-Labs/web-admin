@@ -86,6 +86,8 @@ export const adminEn: typeof adminVi = {
       reached: 'Calls have stopped until the next UTC day (7 am in Vietnam).',
     },
     missing: '{{name}} is not configured',
+    mock: '{{name}} is using sample data',
+    mockEffect: 'Results come from a test data source.',
     off: '{{name}} is switched off',
     unread: {
       title: 'Figures are missing, so this may not be all',
@@ -206,6 +208,7 @@ export const adminEn: typeof adminVi = {
     reason: 'Reason',
     reasonHint: 'At least 10 characters. Saved in the audit log. {{length}}/{{max}}',
     reasonError: 'Enter a reason of 10 to 500 characters.',
+    reasonControls: 'Remove control characters from the reason.',
     conflict: 'This account has just changed. Check its new status, then try again.',
     lock: {
       button: 'Lock account',
@@ -451,6 +454,7 @@ export const adminEn: typeof adminVi = {
       label: 'Calls per day',
       hint: 'From 1 to {{max}}. Days follow UTC.',
       error: 'Enter a whole number from 1 to {{max}}.',
+      unchanged: 'Enter a different daily limit.',
       done: '{{name}} limit changed.',
     },
   },
@@ -458,6 +462,11 @@ export const adminEn: typeof adminVi = {
     title: 'Audit log',
     body: 'Admin actions and support views. They cannot be edited or deleted here.',
     log: 'Log',
+    forTrip: 'Trip audit log',
+    forProvider: 'Change history for {{name}}',
+    history: 'Change history',
+    target: 'Target {{target}}',
+    removeTarget: 'Remove target filter for {{target}}',
     logs: {
       identity: 'Accounts',
       trip: 'Trips',

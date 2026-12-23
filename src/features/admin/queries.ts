@@ -49,8 +49,10 @@ export const adminKeys = {
 const paging = {
   initialPageParam: undefined as string | undefined,
   getNextPageParam: (last: Page<unknown>) => last.next_cursor ?? undefined,
-  placeholderData: keepPreviousData,
 };
+// Only search lists can show the previous results. A work row belongs to one
+// service and state, and a log entry to one audit filter.
+const searchPaging = { ...paging, placeholderData: keepPreviousData };
 
 /** Status is read again every minute while the tab is in view. */
 const REFRESH_MS = 60_000;
@@ -71,6 +73,8 @@ export function useAdminGrowth(of: 'users' | 'trips') {
     queryKey: adminKeys.growth(of),
     queryFn: ({ signal }) => countPerDay((cursor) => admin[of]({ limit: 100 }, cursor, signal)),
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -79,7 +83,7 @@ export function useAdminUsers(filter: UserFilter) {
   return useInfiniteQuery({
     queryKey: adminKeys.users(filter),
     queryFn: ({ pageParam, signal }) => admin.users(filter, pageParam, signal),
-    ...paging,
+    ...searchPaging,
   });
 }
 
@@ -107,7 +111,7 @@ export function useAdminTrips(filter: TripFilter) {
   return useInfiniteQuery({
     queryKey: adminKeys.trips(filter),
     queryFn: ({ pageParam, signal }) => admin.trips(filter, pageParam, signal),
-    ...paging,
+    ...searchPaging,
   });
 }
 

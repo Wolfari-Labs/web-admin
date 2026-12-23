@@ -76,7 +76,15 @@ export function AdminTripPage() {
         back={{ to: '/trips', label: t('admin.trip.back') }}
         title={trip?.name ?? t('admin.trips.title')}
         body={trip?.id}
-      />
+      >
+        {trip && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to={`/audit?${new URLSearchParams({ service: 'trip', target_id: trip.id })}`}>
+              {t('admin.audit.forTrip')}
+            </Link>
+          </Button>
+        )}
+      </PageHeader>
       {query.isPending ? (
         <div className="grid gap-4" role="status" aria-label={t('common.loading')}>
           <Skeleton className="h-14" />

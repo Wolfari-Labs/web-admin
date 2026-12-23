@@ -6,11 +6,10 @@ import { useAccountImpact, useAdminUserAction } from './queries';
 import { ReasonDialog } from './reason-dialog';
 
 /** What the lock leaves behind. An unread count is said to be unread, never shown as zero. */
-function LockImpact({ userId }: { userId: string }) {
+function LockImpact({ impact }: { impact: ReturnType<typeof useAccountImpact> }) {
   const { t } = useTranslation();
-  const impact = useAccountImpact(userId, true);
-  const trips = impact.data?.owned_trips ?? null;
-  const funds = impact.data?.held_funds ?? null;
+  const trips = impact.isError ? null : (impact.data?.owned_trips ?? null);
+  const funds = impact.isError ? null : (impact.data?.held_funds ?? null);
   if (trips === 0 && funds === 0 && !impact.isFetching)
     return <p className="text-sm text-muted-foreground">{t('admin.actions.lock.noImpact')}</p>;
   return (
@@ -48,6 +47,7 @@ export function UserActionDialog({
 }) {
   const { t } = useTranslation();
   const mutation = useAdminUserAction();
+  const impact = useAccountImpact(user.id, action === 'lock');
   const name = user.full_name;
   return (
     <ReasonDialog
@@ -56,6 +56,7 @@ export function UserActionDialog({
       confirm={t(`admin.actions.${action}.confirm`)}
       variant={action === 'unlock' ? 'primary' : 'danger'}
       pending={mutation.isPending}
+      disabled={action === 'lock' && impact.isFetching}
       done={mutation.isSuccess}
       error={mutation.error}
       onClose={onClose}
@@ -78,7 +79,7 @@ export function UserActionDialog({
       }
     >
       <p className="text-sm">{t(`admin.actions.${action}.effect`)}</p>
-      {action === 'lock' && <LockImpact userId={user.id} />}
+      {action === 'lock' && <LockImpact impact={impact} />}
     </ReasonDialog>
   );
 }

@@ -90,11 +90,15 @@ function useIssueText() {
         };
       case 'missing':
       case 'off':
+      case 'mock':
         return {
           title: t(`admin.attention.${issue.kind}`, {
             name: t(`admin.providers.module.${issue.module}.name`),
           }),
-          effect: t(`admin.providers.module.${issue.module}.effect`),
+          effect:
+            issue.kind === 'mock'
+              ? t('admin.attention.mockEffect')
+              : t(`admin.providers.module.${issue.module}.effect`),
           to: '/providers',
         };
       case 'unread':

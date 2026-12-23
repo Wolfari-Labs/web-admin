@@ -78,6 +78,27 @@ describe('apiRequest', () => {
     });
   });
 
+  it('clears a denied admin reader without signing out for a target-specific write refusal', async () => {
+    session.set({ accessToken: 'token', sessionId: 's1' });
+    fetchMock.mockImplementation(async () => json(403, { error: { code: 'PERMISSION_DENIED' } }));
+    await expect(apiRequest('/admin/users/id/lock', { method: 'POST' })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(session.get()?.sessionId).toBe('s1');
+    await expect(apiRequest('/admin/health')).rejects.toMatchObject({ status: 403 });
+    expect(session.get()).toBeNull();
+  });
+
+  it('ignores an old admin denial after another account signs in', async () => {
+    session.set({ accessToken: 'old', sessionId: 's1' });
+    fetchMock.mockImplementationOnce(async () => {
+      session.set({ accessToken: 'next', sessionId: 's2' });
+      return json(403, { error: { code: 'PERMISSION_DENIED' } });
+    });
+    await expect(apiRequest('/admin/users')).rejects.toMatchObject({ status: 403 });
+    expect(session.get()?.sessionId).toBe('s2');
+  });
+
   it('refreshes once for concurrent 401s, then retries each request with the new token', async () => {
     session.set({ accessToken: 'expired', sessionId: 's1' });
     fetchMock.mockImplementation(async (input, init) => {

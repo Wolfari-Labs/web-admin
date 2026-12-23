@@ -32,8 +32,10 @@ export function AdminAuditPage() {
     service === 'identity' ? ACTIONS.find((value) => value === params.get('action')) : undefined;
   const from = midnight(params.get('from'));
   const to = midnight(params.get('to'), 1);
+  const target = params.get('target_id');
   const filter: AuditFilter = {
     service,
+    ...(target ? { target_id: target } : {}),
     ...(action ? { action } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -42,6 +44,12 @@ export function AdminAuditPage() {
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        if (key === 'service') {
+          next.delete('action');
+          // Only the Trip and Finance logs share a target (the trip id).
+          if (![service, value].every((log) => log === 'trip' || log === 'finance'))
+            next.delete('target_id');
+        }
         if (value) next.set(key, value);
         else next.delete(key);
         return next;
@@ -96,6 +104,16 @@ export function AdminAuditPage() {
               />
             </div>
           ))}
+          {target && (
+            <Button
+              variant="outline"
+              className="max-w-full break-all whitespace-normal"
+              onClick={() => set('target_id', '')}
+              aria-label={t('admin.audit.removeTarget', { target })}
+            >
+              {t('admin.audit.target', { target })} ×
+            </Button>
+          )}
           {params.size > 0 && (
             <Button variant="ghost" onClick={() => setParams({}, { replace: true })}>
               {t('admin.clearFilters')}

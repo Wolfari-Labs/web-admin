@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Badge, Skeleton } from '@/components/ui/card';
@@ -42,6 +43,7 @@ function ChangeDialog({ change, onClose }: { change: Change; onClose: () => void
   const [refused, setRefused] = useState(false);
   const max = provider.max_daily_limit ?? 0;
   const invalid = kind === 'limit' && (!/^[1-9]\d*$/.test(limit) || Number(limit) > max);
+  const unchanged = kind === 'limit' && Number(limit) === provider.daily_limit;
   const name = t(`admin.providers.module.${provider.module}.name`);
   return (
     <ReasonDialog
@@ -53,7 +55,7 @@ function ChangeDialog({ change, onClose }: { change: Change; onClose: () => void
       error={save.error}
       onClose={onClose}
       onSubmit={(reason) => {
-        if (invalid) return setRefused(true);
+        if (invalid || unchanged) return setRefused(true);
         save.mutate(
           {
             service,
@@ -80,7 +82,12 @@ function ChangeDialog({ change, onClose }: { change: Change; onClose: () => void
         <Field
           label={t('admin.providers.limit.label')}
           hint={t('admin.providers.limit.hint', { max })}
-          error={refused && invalid && t('admin.providers.limit.error', { max })}
+          error={
+            refused &&
+            (invalid
+              ? t('admin.providers.limit.error', { max })
+              : unchanged && t('admin.providers.limit.unchanged'))
+          }
         >
           {(control) => (
             <Input
@@ -103,9 +110,11 @@ function ChangeDialog({ change, onClose }: { change: Change; onClose: () => void
 }
 
 function ProviderPanel({
+  service,
   provider,
   onChange,
 }: {
+  service: keyof AdminProviders;
   provider: AdminProvider;
   onChange: (kind: Change['kind']) => void;
 }) {
@@ -177,6 +186,14 @@ function ProviderPanel({
             {t('admin.providers.limit.open')}
           </Button>
         )}
+        <Button size="sm" variant="link" asChild>
+          <Link
+            to={`/audit?${new URLSearchParams({ service, target_id: provider.provider })}`}
+            aria-label={t('admin.audit.forProvider', { name })}
+          >
+            {t('admin.audit.history')}
+          </Link>
+        </Button>
       </div>
     </Panel>
   );
@@ -209,6 +226,7 @@ export function AdminProvidersPage() {
               providers.data[service].map((provider) => (
                 <ProviderPanel
                   key={provider.module}
+                  service={service}
                   provider={provider}
                   onChange={(kind) => setChange({ service, provider, kind })}
                 />

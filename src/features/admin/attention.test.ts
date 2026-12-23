@@ -76,4 +76,17 @@ describe('what needs attention', () => {
       used: 1,
     });
   });
+
+  it('distinguishes sample weather and fares from missing provider credentials', async () => {
+    const { health, real } = await calm();
+    const weather = { ...real.travel![0]!, configured: false, source: 'MOCK' };
+    const price = { ...real.automation![0]!, configured: true, source: 'MOCK_FLIGHT' };
+    expect(ids(health, { travel: [weather], automation: [price] })).toEqual([
+      'mock-WEATHER',
+      'mock-PRICE',
+    ]);
+    expect(ids(health, { travel: [{ ...weather, enabled: false }], automation: [] })).toEqual([
+      'off-WEATHER',
+    ]);
+  });
 });

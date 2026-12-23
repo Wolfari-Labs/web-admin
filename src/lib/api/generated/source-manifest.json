@@ -1,12 +1,12 @@
 {
   "admin": {
     "source": "Wolfari-backend/docs/api/admin.openapi.json",
-    "sha256": "524a8cd150678eaba60ac99f7c6be13b34c6cc384d3afa6dfb6dd1fc48af9a64",
-    "ref_label": "90336eb752efa6aaa8b6e7b6d64e88969bfe0141"
+    "sha256": "6393f1095f11fa3c8c998871b3912371c6aa6d9dd3cb5c55d9ab4b2529ee20f4",
+    "ref_label": "working-tree-317c3207dfc26b1d"
   },
   "identity": {
     "source": "Wolfari-backend/docs/api/identity.openapi.yaml",
     "sha256": "b8ff5ff63b7ef5a6c18a33a92f9d732899bbda8d6b4e5db24f7bb8b523800290",
-    "ref_label": "90336eb752efa6aaa8b6e7b6d64e88969bfe0141"
+    "ref_label": "working-tree-317c3207dfc26b1d"
   }
 }

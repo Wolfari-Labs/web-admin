@@ -78,7 +78,7 @@ function Events({
             )}
           </td>
           <td className={cell}>
-            <WorkBadge state={state} />
+            <WorkBadge state={event.status} />
           </td>
           <td className={`${cell} min-w-48 break-words`}>
             {event.error ?? t('admin.work.noError')}
@@ -140,7 +140,7 @@ function Operations({
             </Link>
           </td>
           <td className={cell}>
-            <WorkBadge state={state} />
+            <WorkBadge state={operation.state} />
           </td>
           <td className={cell}>
             {operation.actor_name ?? operation.actor_user_id ?? t('admin.work.system')}
@@ -191,7 +191,7 @@ function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jo
         <tr key={job.id} className="hover:bg-surface-muted/60">
           <td className={`${cell} font-semibold`}>{t(`admin.work.kinds.${job.kind}`)}</td>
           <td className={cell}>
-            <WorkBadge state={state} />
+            <WorkBadge state={job.state} />
           </td>
           <td className={`${cell} min-w-48 break-words`}>{job.error ?? t('admin.work.noError')}</td>
           <td className={`${cell} tabular-nums`}>{job.attempt_count}</td>

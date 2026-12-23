@@ -265,19 +265,23 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       const count = (test: (user: AdminUserDetail) => boolean) => users.filter(test).length;
       return {
         users: {
-          total: users.length,
+          total: count((user) => user.status !== 'ANONYMIZED'),
           active: count((user) => user.status === 'ACTIVE'),
           locked: count((user) => user.status === 'LOCKED'),
           unverified: count((user) => user.status === 'ACTIVE' && !user.email_verified_at),
           new_last_7_days: count(
-            (user) => Date.parse(user.created_at) > Date.now() - 7 * 86_400_000,
+            (user) =>
+              user.status !== 'ANONYMIZED' &&
+              Date.parse(user.created_at) > Date.now() - 7 * 86_400_000,
           ),
         },
         trips: {
           active: trips.filter((trip) => trip.status === 'ACTIVE').length,
           archived: trips.filter((trip) => trip.status === 'ARCHIVED').length,
           new_last_7_days: trips.filter(
-            (trip) => Date.parse(trip.created_at) > Date.now() - 7 * 86_400_000,
+            (trip) =>
+              trip.status !== 'DELETED' &&
+              Date.parse(trip.created_at) > Date.now() - 7 * 86_400_000,
           ).length,
         },
         services: {
@@ -483,7 +487,10 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       );
     },
     async restart(input) {
-      const event = events.find((row) => input.kind === 'event' && row.event_id === input.id);
+      const event = events.find(
+        (row) =>
+          input.kind === 'event' && row.service === input.service && row.event_id === input.id,
+      );
       const operation = operations.find(
         (row) => input.kind === 'operation' && row.operation_id === input.id,
       );

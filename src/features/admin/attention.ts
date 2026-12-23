@@ -18,7 +18,7 @@ export type Issue = { id: string; level: Level } & (
   | { kind: 'job'; job: Job; count: number }
   | { kind: 'dead'; queue: Queue; count: number }
   | { kind: 'limit'; module: Module; used: number }
-  | { kind: 'missing' | 'off'; module: Module }
+  | { kind: 'missing' | 'off' | 'mock'; module: Module }
   | { kind: 'unread'; parts: Part[] }
 );
 
@@ -95,8 +95,17 @@ export function findIssues(
       unread.push(service);
       continue;
     }
-    for (const { module, enabled, configured, calls_today: calls, daily_limit: limit } of list) {
+    for (const {
+      module,
+      enabled,
+      configured,
+      source,
+      calls_today: calls,
+      daily_limit: limit,
+    } of list) {
       if (!enabled) issues.push({ id: `off-${module}`, level: 'notice', kind: 'off', module });
+      else if (source?.startsWith('MOCK'))
+        issues.push({ id: `mock-${module}`, level: 'notice', kind: 'mock', module });
       else if (!configured)
         issues.push({ id: `missing-${module}`, level: 'warning', kind: 'missing', module });
       else if (calls !== null && limit && calls / limit >= NEAR_LIMIT)

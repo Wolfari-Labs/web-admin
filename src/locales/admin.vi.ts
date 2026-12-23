@@ -84,6 +84,8 @@ export const adminVi = {
       reached: 'Đã ngừng gọi cho tới ngày mới theo giờ UTC (7 giờ sáng Việt Nam).',
     },
     missing: '{{name}} thiếu cấu hình',
+    mock: '{{name}} đang dùng dữ liệu mẫu',
+    mockEffect: 'Kết quả hiển thị đến từ dữ liệu thử nghiệm.',
     off: '{{name}} đang bị tắt',
     unread: {
       title: 'Thiếu số liệu, chưa thể kết luận là ổn',
@@ -209,6 +211,7 @@ export const adminVi = {
     reason: 'Lý do',
     reasonHint: 'Từ 10 ký tự. Lý do được lưu vào nhật ký. {{length}}/{{max}}',
     reasonError: 'Nhập lý do từ 10 đến 500 ký tự.',
+    reasonControls: 'Hãy bỏ các ký tự điều khiển trong lý do.',
     conflict: 'Tài khoản vừa được thay đổi. Hãy xem lại trạng thái mới rồi thao tác lại.',
     lock: {
       button: 'Khoá tài khoản',
@@ -452,6 +455,7 @@ export const adminVi = {
       label: 'Số lượt gọi mỗi ngày',
       hint: 'Từ 1 đến {{max}}. Ngày tính theo giờ UTC.',
       error: 'Nhập số nguyên từ 1 đến {{max}}.',
+      unchanged: 'Hãy nhập hạn mức khác hạn mức hiện tại.',
       done: 'Đã đổi hạn mức {{name}}.',
     },
   },
@@ -459,6 +463,11 @@ export const adminVi = {
     title: 'Nhật ký',
     body: 'Các thao tác quản trị và lượt xem hỗ trợ. Không sửa hoặc xoá được từ trang này.',
     log: 'Loại nhật ký',
+    forTrip: 'Nhật ký chuyến đi',
+    forProvider: 'Lịch sử thay đổi của {{name}}',
+    history: 'Lịch sử thay đổi',
+    target: 'Đối tượng {{target}}',
+    removeTarget: 'Bỏ lọc theo đối tượng {{target}}',
     logs: {
       identity: 'Tài khoản',
       trip: 'Chuyến đi',

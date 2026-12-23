@@ -6,6 +6,9 @@ import i18n from '@/i18n';
 // findBy* waits for lazy pages and mock round trips, which can be slow under a full parallel run.
 configure({ asyncUtilTimeout: 4000 });
 
+// React Router restores scroll position on each navigation. jsdom has no viewport.
+window.scrollTo = () => undefined;
+
 afterEach(async () => {
   cleanup();
   localStorage.clear();

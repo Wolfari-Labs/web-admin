@@ -11,6 +11,14 @@ import { createApiAdminRepository, type AdminRepository } from './admin-reposito
 const LONG = { timeout: 15_000 };
 const REASON = 'Nhiều người báo cáo lừa đảo';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 function open(
   path: string,
   admin: AdminRepository = createMockAdminRepository(),
@@ -155,6 +163,21 @@ describe('admin console', () => {
     expect(screen.getByText('Đang làm trưởng nhóm 0 chuyến đang mở.')).toBeVisible();
   });
 
+  it('waits for the account impact check before allowing a lock', async () => {
+    const admin = createMockAdminRepository();
+    const [target] = (await admin.users({ q: 'maichi' })).items;
+    const pending = deferred<Awaited<ReturnType<AdminRepository['impact']>>>();
+    vi.spyOn(admin, 'impact').mockReturnValue(pending.promise);
+    const user = open(`/users/${target!.id}`, admin);
+    await user.click(await screen.findByRole('button', { name: 'Khoá tài khoản' }, LONG));
+    const dialog = screen.getByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Khoá tài khoản' });
+    expect(confirm).toBeDisabled();
+    pending.resolve({ owned_trips: 0, held_funds: null });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(within(dialog).getByText('Không lấy được số quỹ họ giữ.')).toBeVisible();
+  });
+
   it('AD-10/11 opens trip data only after a reason, hides it again and lists the view', async () => {
     const admin = createMockAdminRepository();
     const supportView = vi.spyOn(admin, 'supportView');
@@ -230,6 +253,23 @@ describe('admin console', () => {
     );
     expect(await screen.findByText('Phát lại sự kiện')).toBeVisible();
     expect(screen.getByText('ContributionConfirmed')).toBeVisible();
+  });
+
+  it('never replays the previous service’s events while the new service loads', async () => {
+    const admin = createMockAdminRepository();
+    const events = admin.events.bind(admin);
+    const pending = deferred<Awaited<ReturnType<AdminRepository['events']>>>();
+    vi.spyOn(admin, 'events').mockImplementation((filter) =>
+      filter.service === 'finance' ? pending.promise : events(filter),
+    );
+    const user = open('/work?service=trip', admin);
+    expect(await screen.findByText('TripUpdated', undefined, LONG)).toBeVisible();
+    await user.selectOptions(screen.getByLabelText('Dịch vụ'), 'finance');
+    await waitFor(() => expect(window.location.search).toBe('?service=finance'));
+    expect(screen.queryByText('TripUpdated')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Phát lại' })).not.toBeInTheDocument();
+    pending.resolve(await events({ service: 'finance' }));
+    expect(await screen.findByText('ContributionConfirmed')).toBeVisible();
   });
 
   it('says so when an operation was already retried, and reloads the list', async () => {
@@ -405,7 +445,7 @@ describe('admin console', () => {
     ]);
   });
 
-  it('refuses a limit above the maximum before sending anything', async () => {
+  it('refuses unchanged and excessive limits before sending anything', async () => {
     const admin = createMockAdminRepository();
     const setProvider = vi.spyOn(admin, 'setProvider');
     const user = open('/providers', admin);
@@ -414,9 +454,14 @@ describe('admin console', () => {
     );
     const dialog = await screen.findByRole('dialog');
     const limit = within(dialog).getByLabelText('Số lượt gọi mỗi ngày');
+    await user.type(within(dialog).getByLabelText(/Lý do/), REASON);
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu hạn mức' }));
+    expect(
+      await within(dialog).findByText('Hãy nhập hạn mức khác hạn mức hiện tại.'),
+    ).toBeVisible();
+    expect(setProvider).not.toHaveBeenCalled();
     await user.clear(limit);
     await user.type(limit, '1001');
-    await user.type(within(dialog).getByLabelText(/Lý do/), REASON);
     await user.click(within(dialog).getByRole('button', { name: 'Lưu hạn mức' }));
     expect(await within(dialog).findByText('Nhập số nguyên từ 1 đến 1000.')).toBeVisible();
     expect(setProvider).not.toHaveBeenCalled();
@@ -424,6 +469,29 @@ describe('admin console', () => {
     await user.type(limit, '500');
     await user.click(within(dialog).getByRole('button', { name: 'Lưu hạn mức' }));
     expect(await screen.findByText('960 / 500')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Lịch sử thay đổi của Tìm địa điểm' }));
+    expect(await screen.findByText('daily_limit=500', undefined, LONG)).toBeVisible();
+    expect(window.location.search).toBe('?service=travel&target_id=GEOAPIFY');
+    await user.selectOptions(screen.getByLabelText('Loại nhật ký'), 'identity');
+    await waitFor(() => expect(window.location.search).toBe('?service=identity'));
+    expect(await screen.findByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();
+  });
+
+  it('lets operators follow a trip across both support logs without showing another trip', async () => {
+    const admin = createMockAdminRepository();
+    const [trip, other] = (await admin.trips({})).items;
+    await admin.supportView(trip!.id, 'PLAN', 'Kiểm tra lịch trình chuyến đi');
+    await admin.supportView(trip!.id, 'FINANCE', 'Kiểm tra lịch sử góp quỹ');
+    await admin.supportView(other!.id, 'PLAN', 'Kiểm tra chuyến đi khác');
+    const user = open(`/trips/${trip!.id}`, admin);
+    await user.click(await screen.findByRole('link', { name: 'Nhật ký chuyến đi' }, LONG));
+    expect(await screen.findByText('Kiểm tra lịch trình chuyến đi', undefined, LONG)).toBeVisible();
+    expect(screen.queryByText('Kiểm tra chuyến đi khác')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Loại nhật ký'), 'finance');
+    expect(await screen.findByText('Kiểm tra lịch sử góp quỹ')).toBeVisible();
+    expect(window.location.search).toBe(`?service=finance&target_id=${trip!.id}`);
+    await user.click(screen.getByRole('button', { name: /Bỏ lọc theo đối tượng/ }));
+    await waitFor(() => expect(window.location.search).toBe('?service=finance'));
   });
 
   it('AD-17 prints hostile text as text and keeps log filters in the URL', async () => {

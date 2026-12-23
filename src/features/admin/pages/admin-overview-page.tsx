@@ -61,15 +61,15 @@ function Figure({
 
 function DailyBars({ of }: { of: 'users' | 'trips' }) {
   const { data } = useAdminGrowth(of);
-  return data ? <MiniBars values={data.slice(-14).map((day) => day.count)} /> : null;
+  return data ? <MiniBars values={data.days.slice(-14).map((day) => day.count)} /> : null;
 }
 
 /** How this week compares with the one before. */
-function Trend({ of, note }: { of: 'users' | 'trips'; note: string }) {
+function Trend({ of, current, note }: { of: 'users' | 'trips'; current: number; note: string }) {
   const { t } = useTranslation();
   const { share } = useNumber();
   const { data } = useAdminGrowth(of);
-  const change = data ? weekChange(data) : null;
+  const change = data ? weekChange(current, data.previousWeek) : null;
   return (
     <>
       {change !== null && (
@@ -129,7 +129,11 @@ function Tiles({ overview: { users, trips } }: { overview: AdminOverview }) {
         to="/users"
         chart={<DailyBars of="users" />}
       >
-        <Trend of="users" note={t('admin.overview.notes.total', { count: users.total })} />
+        <Trend
+          of="users"
+          current={users.new_last_7_days}
+          note={t('admin.overview.notes.total', { count: users.total })}
+        />
       </Figure>
       <Figure
         kind="trips"
@@ -138,7 +142,11 @@ function Tiles({ overview: { users, trips } }: { overview: AdminOverview }) {
         chart={trips && <DailyBars of="trips" />}
       >
         {trips && (
-          <Trend of="trips" note={t('admin.overview.notes.open', { count: trips.active })} />
+          <Trend
+            of="trips"
+            current={trips.new_last_7_days}
+            note={t('admin.overview.notes.open', { count: trips.active })}
+          />
         )}
       </Figure>
     </ul>
@@ -205,7 +213,7 @@ function GrowthPanel() {
   const [of, setOf] = useState<'users' | 'trips'>('users');
   const [span, setSpan] = useState<(typeof SPANS)[number]>(30);
   const growth = useAdminGrowth(of);
-  const days = growth.data?.slice(-span);
+  const days = growth.data?.days.slice(-span);
   return (
     <Section
       id="overview-growth"

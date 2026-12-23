@@ -15,6 +15,7 @@ export function ReasonDialog({
   confirm,
   variant,
   pending,
+  disabled = false,
   done,
   error,
   children,
@@ -26,6 +27,7 @@ export function ReasonDialog({
   confirm: string;
   variant?: ButtonProps['variant'];
   pending: boolean;
+  disabled?: boolean;
   /** It worked, so the button that opened this may be gone: focus goes to the page instead. */
   done: boolean;
   error: unknown;
@@ -39,10 +41,12 @@ export function ReasonDialog({
   const [reason, setReason] = useState('');
   const [refused, setRefused] = useState(false);
   const length = [...reason.trim()].length;
-  const invalid = length < MIN || length > MAX;
+  const controls = /[^\P{Cc}\n\r\t]/u.test(reason.trim());
+  const invalid = controls || length < MIN || length > MAX;
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (disabled || pending) return;
     if (invalid) return setRefused(true);
     onSubmit(reason.trim());
   }
@@ -64,7 +68,11 @@ export function ReasonDialog({
           <Field
             label={t('admin.actions.reason')}
             hint={t('admin.actions.reasonHint', { length, max: MAX })}
-            error={refused && invalid && t('admin.actions.reasonError')}
+            error={
+              refused &&
+              invalid &&
+              t(controls ? 'admin.actions.reasonControls' : 'admin.actions.reasonError')
+            }
           >
             {(control) => (
               <Textarea
@@ -84,7 +92,7 @@ export function ReasonDialog({
             <Button variant="outline" disabled={pending} onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant={variant} loading={pending}>
+            <Button type="submit" variant={variant} loading={pending} disabled={disabled}>
               {confirm}
             </Button>
           </DialogActions>
