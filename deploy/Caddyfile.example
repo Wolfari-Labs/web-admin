@@ -1,0 +1,43 @@
+# The console's own site. Put this block next to the user web's block (see Wolfari-web-new) and
+# reuse its global options, so {client_ip} is the visitor's address and not the proxy's.
+# Set ADMIN_WEB_ORIGIN on the Gateway to exactly this origin.
+admin.example.com {
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	route {
+		# Only what the console calls: signing in, the profile and the admin API.
+		@api path /api/v1/auth/login /api/v1/auth/csrf /api/v1/auth/refresh /api/v1/auth/logout /api/v1/me /api/v1/admin/*
+		handle @api {
+			request_body {
+				max_size 64KB
+			}
+			header >Cache-Control "no-store"
+			reverse_proxy 127.0.0.1:3000 {
+				header_up X-Real-IP {client_ip}
+				header_up -CF-Connecting-IP
+			}
+		}
+		handle /api/* {
+			respond 404
+		}
+		handle /assets/* {
+			root * /srv/wolfari-admin/current
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle {
+			root * /srv/wolfari-admin/current
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

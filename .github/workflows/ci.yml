@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**', 'chore/**']
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web-admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: web-admin
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web-admin/.node-version
+
+      - name: Test the PR pin
+        run: node --test scripts/ci-pin.test.mjs
+
+      - name: Read an optional Wolfari-Backend-SHA from the PR body
+        id: peer
+        run: node scripts/ci-pin.mjs
+
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          repository: Wolfari-Labs/Wolfari-backend
+          ref: ${{ steps.peer.outputs.ref }}
+          path: Wolfari-backend
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /docs/api/*.openapi.*
+
+      - name: Enable the pinned pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check generated types against the Backend OpenAPI
+        if: github.event_name == 'pull_request'
+        run: node scripts/gen-api.mjs --check
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Unit and page tests
+        run: pnpm test --maxWorkers=2
+
+      - name: Build (sample data)
+        run: pnpm build:mock
+
+      # Built last so the uploaded dist is the production (API) build.
+      - name: Build (API)
+        run: pnpm build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-dist-${{ github.sha }}
+          path: web-admin/dist/
+          if-no-files-found: error
+          retention-days: 14
