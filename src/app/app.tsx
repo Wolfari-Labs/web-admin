@@ -1,0 +1,37 @@
+import { useState } from 'react';
+import { RouterProvider } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from '@/components/ui/toaster';
+import { SessionProvider } from '@/features/auth/session';
+import { isApiError } from '@/lib/api/client';
+import { RepositoriesProvider, type Repositories } from './repositories';
+import { createAppRouter } from './router';
+
+function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        refetchOnWindowFocus: false,
+        // Retry only failures that can succeed later; never 4xx answers.
+        retry: (count, error) =>
+          count < 2 && (!isApiError(error) || error.status === 0 || error.status >= 500),
+      },
+    },
+  });
+}
+
+export function App({ repositories }: { repositories: Repositories }) {
+  const [queryClient] = useState(createQueryClient);
+  const [router] = useState(createAppRouter);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RepositoriesProvider repositories={repositories}>
+        <SessionProvider>
+          <RouterProvider router={router} />
+          <Toaster />
+        </SessionProvider>
+      </RepositoriesProvider>
+    </QueryClientProvider>
+  );
+}

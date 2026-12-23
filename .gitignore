@@ -1,0 +1,19 @@
+node_modules
+dist
+dist-mock
+coverage
+*.tsbuildinfo
+.vite
+
+# Local environment (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.log
