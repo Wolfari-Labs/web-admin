@@ -157,6 +157,7 @@ export const adminVi = {
       unlimited: '{{count}} lượt, không giới hạn',
     },
     services: 'Dịch vụ',
+    serviceSummary: '{{up}}/{{total}} đang hoạt động',
     state: { up: 'Hoạt động', down: 'Không phản hồi', unknown: 'Chưa kiểm tra được' },
     service: {
       identity: { name: 'Identity', purpose: 'Đăng nhập, tài khoản, phiên' },

@@ -2,9 +2,10 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { Select, SelectOption } from '@/components/ui/select';
 import type { AuditAction, AuditFilter } from '../admin-repository';
 import { AuditTable } from '../audit-table';
-import { PageHeader, Panel, Select } from '../components';
+import { PageHeader, Panel } from '../components';
 
 const ACTIONS = [
   'USER_LOCKED',
@@ -58,12 +59,13 @@ export function AdminAuditPage() {
             <Select
               id="audit-service"
               value={service}
-              onChange={(event) => set('service', event.target.value)}
+              onValueChange={(value) => set('service', value)}
+              className="sm:w-44"
             >
               {SERVICES.map((value) => (
-                <option key={value} value={value}>
+                <SelectOption key={value} value={value}>
                   {t(`admin.audit.logs.${value}`)}
-                </option>
+                </SelectOption>
               ))}
             </Select>
           </div>
@@ -73,29 +75,32 @@ export function AdminAuditPage() {
               <Select
                 id="audit-action"
                 value={action ?? ''}
-                onChange={(event) => set('action', event.target.value)}
+                onValueChange={(value) => set('action', value)}
+                className="sm:w-52"
               >
-                <option value="">{t('admin.audit.anyAction')}</option>
+                <SelectOption value="">{t('admin.audit.anyAction')}</SelectOption>
                 {ACTIONS.map((value) => (
-                  <option key={value} value={value}>
+                  <SelectOption key={value} value={value}>
                     {t(`admin.audit.actions.${value}`)}
-                  </option>
+                  </SelectOption>
                 ))}
               </Select>
             </div>
           )}
-          {(['from', 'to'] as const).map((key) => (
-            <div key={key} className="grid gap-1.5">
-              <Label htmlFor={`audit-${key}`}>{t(`admin.audit.${key}`)}</Label>
-              <Input
-                id={`audit-${key}`}
-                type="date"
-                value={params.get(key) ?? ''}
-                onChange={(event) => set(key, event.target.value)}
-                className="w-40 text-sm"
-              />
-            </div>
-          ))}
+          <div className="grid w-full gap-3 min-[380px]:grid-cols-2 sm:w-auto">
+            {(['from', 'to'] as const).map((key) => (
+              <div key={key} className="grid min-w-0 gap-1.5">
+                <Label htmlFor={`audit-${key}`}>{t(`admin.audit.${key}`)}</Label>
+                <Input
+                  id={`audit-${key}`}
+                  type="date"
+                  value={params.get(key) ?? ''}
+                  onChange={(event) => set(key, event.target.value)}
+                  className="min-w-0 text-sm sm:w-40"
+                />
+              </div>
+            ))}
+          </div>
           {params.size > 0 && (
             <Button variant="ghost" onClick={() => setParams({}, { replace: true })}>
               {t('admin.clearFilters')}

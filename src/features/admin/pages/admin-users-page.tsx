@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/ui/avatar';
+import { Select, SelectOption } from '@/components/ui/select';
 import type { UserFilter, UserStatus } from '../admin-repository';
-import { cell, PagedTable, PageHeader, Panel, SearchBox, Select, UserBadges } from '../components';
+import { PagedTable, PageHeader, Panel, SearchBox, UserBadges } from '../components';
 import { useUrlFilters } from '../use-url-filters';
 import { useWhen } from '../use-when';
 import { useAdminUsers } from '../queries';
@@ -30,31 +31,26 @@ export function AdminUsersPage() {
           <Select
             aria-label={t('admin.users.filter')}
             value={status ?? ''}
-            onChange={(event) => setFilter('status', event.target.value)}
+            onValueChange={(value) => setFilter('status', value)}
+            className="sm:w-48"
           >
-            <option value="">{t('admin.users.anyStatus')}</option>
+            <SelectOption value="">{t('admin.users.anyStatus')}</SelectOption>
             {STATUSES.map((value) => (
-              <option key={value} value={value}>
+              <SelectOption key={value} value={value}>
                 {t(`admin.users.status.${value}`)}
-              </option>
+              </SelectOption>
             ))}
           </Select>
         </div>
         <PagedTable
           label={t('admin.users.title')}
           columns={[
-            t('admin.users.columns.name'),
-            t('admin.users.columns.status'),
-            t('admin.users.columns.email'),
-            t('admin.users.columns.joined'),
-          ]}
-          query={users}
-          empty={t('admin.users.none')}
-          row={(user) => (
-            <tr key={user.id} className="hover:bg-surface-muted/60">
-              <td className={cell}>
+            {
+              label: t('admin.users.columns.name'),
+              mobile: 'primary',
+              render: (user) => (
                 <span className="flex items-center gap-3">
-                  <span aria-hidden="true">
+                  <span aria-hidden="true" className="shrink-0">
                     <Avatar name={user.full_name} size="sm" />
                   </span>
                   <span className="min-w-0">
@@ -67,20 +63,30 @@ export function AdminUsersPage() {
                     <span className="block text-muted-foreground">{user.email}</span>
                   </span>
                 </span>
-              </td>
-              <td className={cell}>
-                <UserBadges user={user} />
-              </td>
-              <td className={cell}>
+              ),
+            },
+            {
+              label: t('admin.users.columns.status'),
+              mobile: 'status',
+              render: (user) => <UserBadges user={user} />,
+            },
+            {
+              label: t('admin.users.columns.email'),
+              render: (user) => (
                 <span className={user.email_verified_at ? 'text-success' : 'text-warning'}>
                   {t(user.email_verified_at ? 'admin.users.verified' : 'admin.users.unverified')}
                 </span>
-              </td>
-              <td className={`${cell} whitespace-nowrap tabular-nums`}>
-                {when(user.created_at, false)}
-              </td>
-            </tr>
-          )}
+              ),
+            },
+            {
+              label: t('admin.users.columns.joined'),
+              className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
+              render: (user) => when(user.created_at, false),
+            },
+          ]}
+          query={users}
+          empty={t('admin.users.none')}
+          rowKey={(user) => user.id}
         />
       </Panel>
     </>

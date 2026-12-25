@@ -159,6 +159,7 @@ export const adminEn: typeof adminVi = {
       unlimited: '{{count}} calls, no limit',
     },
     services: 'Services',
+    serviceSummary: '{{up}} of {{total}} running',
     state: { up: 'Running', down: 'Not responding', unknown: 'Not checked' },
     service: {
       identity: { name: 'Identity', purpose: 'Sign-in, accounts, sessions' },

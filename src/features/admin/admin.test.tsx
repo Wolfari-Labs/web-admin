@@ -180,10 +180,8 @@ describe('admin console', () => {
     expect(screen.queryByText('VCB ••••4556')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Nhật ký' }));
-    await user.selectOptions(
-      await screen.findByLabelText('Loại nhật ký', undefined, LONG),
-      'finance',
-    );
+    await user.click(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG));
+    await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText(REASON)).toBeVisible();
     expect(screen.queryByLabelText('Thao tác')).not.toBeInTheDocument();
   });
@@ -224,10 +222,8 @@ describe('admin console', () => {
       expect.objectContaining({ kind: 'event', service: 'finance', reason: REASON }),
     );
     await user.click(screen.getByRole('link', { name: 'Nhật ký' }));
-    await user.selectOptions(
-      await screen.findByLabelText('Loại nhật ký', undefined, LONG),
-      'finance',
-    );
+    await user.click(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG));
+    await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText('Phát lại sự kiện')).toBeVisible();
     expect(screen.getByText('ContributionConfirmed')).toBeVisible();
   });
@@ -259,7 +255,7 @@ describe('admin console', () => {
     await user.click(work);
     // Identity has no failed event in the sample data, Trip has one.
     expect(await screen.findByRole('button', { name: 'Phát lại' }, LONG)).toBeVisible();
-    expect(screen.getByLabelText('Dịch vụ')).toHaveValue('trip');
+    expect(screen.getByRole('combobox', { name: 'Dịch vụ' })).toHaveTextContent(/^Trip\b/);
     expect(work).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
@@ -434,7 +430,8 @@ describe('admin console', () => {
     const user = open('/audit', admin);
     expect(await screen.findByText(hostile, undefined, LONG)).toBeVisible();
     expect(document.querySelector('img[src="x"]')).toBeNull();
-    await user.selectOptions(screen.getByLabelText('Thao tác'), 'USER_LOCKED');
+    await user.click(screen.getByRole('combobox', { name: 'Thao tác' }));
+    await user.click(await screen.findByRole('option', { name: 'Khoá tài khoản' }));
     await waitFor(() => expect(screen.queryByText(hostile)).not.toBeInTheDocument());
     expect(window.location.search).toBe('?action=USER_LOCKED');
     expect(screen.getByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();

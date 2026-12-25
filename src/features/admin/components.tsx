@@ -186,16 +186,30 @@ export function SearchBox({
 
 export const cell = 'px-5 py-2.5 align-middle';
 
-/** Table shell with loading, error, empty and "load more" states. Scrolls sideways on phones. */
+type TableColumn<T> = {
+  label: string;
+  render: (item: T) => ReactNode;
+  mobile?: 'primary' | 'status' | 'action';
+  className?: string;
+};
+
+const mobileCell = {
+  primary: 'col-start-1 row-start-1',
+  status: 'col-start-2 row-start-1',
+  action: 'col-span-full pt-1',
+  detail: 'col-span-full grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3',
+};
+
+/** Keeps the same rows and actions when the table becomes a stacked list. */
 export function PagedTable<T>({
   label,
   columns,
   query,
   empty,
-  row,
+  rowKey,
 }: {
   label: string;
-  columns: string[];
+  columns: TableColumn<T>[];
   query: {
     data?: { pages: Page<T>[] };
     isPending: boolean;
@@ -208,7 +222,7 @@ export function PagedTable<T>({
     fetchNextPage(): unknown;
   };
   empty: string;
-  row: (item: T) => ReactNode;
+  rowKey: (item: T) => string;
 }) {
   const { t } = useTranslation();
   if (query.isPending)
@@ -231,27 +245,64 @@ export function PagedTable<T>({
   return (
     <>
       <div
-        role="region"
-        aria-label={label}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need focus here for native horizontal scrolling.
-        tabIndex={0}
-        className={cn(
-          'relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-          query.isPlaceholderData && 'opacity-60',
-        )}
+        className={cn('@container', query.isPlaceholderData && 'opacity-60')}
         aria-busy={query.isPlaceholderData || undefined}
       >
-        <table aria-label={label} className="w-full min-w-[44rem] text-left text-sm">
-          <thead className="border-b border-border bg-surface-muted/60 text-xs text-muted-foreground">
-            <tr>
-              {columns.map((column) => (
-                <th key={column} scope="col" className="px-5 py-2 font-medium">
-                  {column}
+        <table
+          role="table"
+          aria-label={label}
+          className="block w-full text-left text-sm @min-[44rem]:table"
+        >
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Keep table semantics when CSS changes the display type. */}
+          <thead
+            role="rowgroup"
+            className="sr-only border-b border-border bg-surface-muted/60 text-xs text-muted-foreground @min-[44rem]:not-sr-only @min-[44rem]:table-header-group"
+          >
+            <tr role="row">
+              {columns.map(({ label }) => (
+                <th key={label} role="columnheader" scope="col" className="px-5 py-2 font-medium">
+                  {label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">{items.map(row)}</tbody>
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Keep table semantics when CSS changes the display type. */}
+          <tbody
+            role="rowgroup"
+            className="block divide-y divide-border @min-[44rem]:table-row-group"
+          >
+            {items.map((item) => (
+              <tr
+                key={rowKey(item)}
+                role="row"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 hover:bg-surface-muted/60 @min-[44rem]:table-row"
+              >
+                {columns.map(({ label, render, mobile, className }) => (
+                  /* eslint-disable jsx-a11y/no-interactive-element-to-noninteractive-role -- A cell keeps its table role when displayed as a grid item. */
+                  <td
+                    key={label}
+                    role="cell"
+                    className={cn(
+                      'min-w-0 wrap-anywhere @min-[44rem]:table-cell @min-[44rem]:px-5 @min-[44rem]:py-2.5 @min-[44rem]:align-middle',
+                      mobileCell[mobile ?? 'detail'],
+                      className,
+                    )}
+                  >
+                    {!mobile && (
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground @min-[44rem]:hidden"
+                      >
+                        {label}
+                      </span>
+                    )}
+                    <div className="min-w-0">{render(item)}</div>
+                  </td>
+                  /* eslint-enable jsx-a11y/no-interactive-element-to-noninteractive-role */
+                ))}
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
@@ -275,17 +326,5 @@ export function PagedTable<T>({
         )}
       </div>
     </>
-  );
-}
-
-export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return (
-    <select
-      className={cn(
-        'min-h-10 rounded-md border border-input bg-surface px-3 text-sm text-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none',
-        className,
-      )}
-      {...props}
-    />
   );
 }
