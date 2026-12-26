@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { Dialog as DialogPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui';
 import { useTranslation } from 'react-i18next';
 import {
@@ -150,7 +150,6 @@ function AdminNav({ collapsed = false }: { collapsed?: boolean }) {
 export function AdminLayout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(savedCollapsed);
   const [drawer, setDrawer] = useState(false);
   const sidebarToggle = useRef<HTMLButtonElement>(null);
@@ -158,7 +157,6 @@ export function AdminLayout() {
     ({ to }) => pathname === to || (to !== '/' && pathname.startsWith(`${to}/`)),
   );
   const sectionName = section && t(`admin.nav_items.${section.id}`);
-  const parent = section && section.to !== pathname ? section.to : '/';
 
   useEffect(() => {
     const previous = document.title;
@@ -187,25 +185,6 @@ export function AdminLayout() {
     } catch {
       // Not persisted; still applied to this tab.
     }
-  }
-
-  function goBack(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    )
-      return;
-
-    // Index zero is a direct visit, so let the link use its parent destination.
-    const index = window.history.state?.idx;
-    if (typeof index !== 'number' || index <= 0) return;
-
-    event.preventDefault();
-    void navigate(-1);
   }
 
   return (
@@ -291,9 +270,7 @@ export function AdminLayout() {
               <span className="min-w-0 truncate text-sm">
                 <span className="hidden text-muted-foreground sm:inline">
                   <Link
-                    to={parent}
-                    replace
-                    onClick={goBack}
+                    to="/"
                     className="rounded-sm underline decoration-border underline-offset-4 hover:text-primary hover:decoration-current focus-visible:text-primary focus-visible:decoration-current"
                   >
                     {t('admin.title')}

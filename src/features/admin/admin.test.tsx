@@ -51,20 +51,22 @@ describe('admin API repository', () => {
 });
 
 describe('admin console', () => {
-  it('goes back from the header title link and restores the previous page filters', async () => {
+  it('opens the overview from the header title with another page in history', async () => {
     const user = open('/users?status=LOCKED');
     await user.click(await screen.findByRole('link', { name: 'Nhật ký' }, LONG));
     await screen.findByRole('heading', { name: 'Nhật ký' }, LONG);
     await user.click(screen.getByRole('link', { name: 'Quản trị hệ thống' }));
-    await screen.findByRole('heading', { name: 'Người dùng' }, LONG);
-    expect(window.location.pathname + window.location.search).toBe('/users?status=LOCKED');
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Tổng quan'), LONG);
+    expect(window.location.pathname + window.location.search).toBe('/');
   });
 
-  it('links the header title to the overview when a log is opened directly', async () => {
-    const user = open('/audit');
-    const back = await screen.findByRole('link', { name: 'Quản trị hệ thống' }, LONG);
-    expect(back).toHaveAttribute('href', '/');
-    await user.click(back);
+  it('links the header title to the overview from a directly opened user detail', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'ngoclan' })).items;
+    const user = open(`/users/${account!.id}`, admin);
+    const overviewLink = await screen.findByRole('link', { name: 'Quản trị hệ thống' }, LONG);
+    expect(overviewLink).toHaveAttribute('href', '/');
+    await user.click(overviewLink);
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Tổng quan'), LONG);
     expect(window.location.pathname).toBe('/');
   });
@@ -497,6 +499,7 @@ describe('admin console', () => {
       actor: { type: 'USER' as const, id: target!.id, name: target!.full_name },
       target: { type: 'USER', id: 'other-id', name: 'Tài khoản khác' },
       reason: 'Người dùng thực hiện thao tác này',
+      correlation_id: null,
     };
     const other = {
       ...acting,
@@ -520,9 +523,17 @@ describe('admin console', () => {
     expect(new URLSearchParams(window.location.search).get('q')).toBe(target!.email);
     expect(await screen.findByText(acting.reason)).toBeVisible();
     expect(screen.queryByText(other.reason)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: acting.reason })).not.toBeInTheDocument();
 
     const row = await screen.findByRole('row', { name: new RegExp(REASON) });
-    await user.click(within(row).getByRole('button', { name: 'Sao chép mã đối chiếu' }));
-    expect(await navigator.clipboard.readText()).toBe(entry!.correlation_id);
+    expect(within(row).queryByText(/Mã đối chiếu:/)).not.toBeInTheDocument();
+    const reason = within(row).getByRole('button', { name: REASON });
+    await user.hover(reason);
+    const reference = entry!.correlation_id!;
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      `Nhấn để sao chép mã đối chiếu: ${reference.slice(0, 8)}…${reference.slice(-8)}`,
+    );
+    await user.click(reason);
+    expect(await navigator.clipboard.readText()).toBe(reference);
   });
 });
