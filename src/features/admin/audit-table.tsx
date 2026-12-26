@@ -1,15 +1,56 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Copy } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/toaster';
 import type { AuditFilter } from './admin-repository';
 import { PagedTable } from './components';
 import { actionTone, DOT } from './status';
 import { useWhen } from './use-when';
 import { useAdminAudit } from './queries';
 
-export function AuditTable({ filter, empty }: { filter: AuditFilter; empty: string }) {
+function AuditReference({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const label = t('admin.audit.copyReference');
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast({ title: t('admin.audit.referenceCopied'), tone: 'success' });
+    } catch {
+      toast({ title: t('admin.audit.referenceCopyFailed'), tone: 'error' });
+    }
+  }
+
+  return (
+    <div className="flex items-start gap-1 text-xs text-muted-foreground">
+      <span className="min-w-0 py-2 wrap-anywhere">{t('admin.audit.reference', { id })}</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        aria-label={label}
+        title={label}
+        onClick={() => void copy()}
+      >
+        <Copy aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+export function AuditTable({
+  filter,
+  empty,
+  search = '',
+}: {
+  filter: AuditFilter;
+  empty: string;
+  search?: string;
+}) {
   const { t } = useTranslation();
   const when = useWhen();
-  const audit = useAdminAudit(filter);
+  const audit = useAdminAudit(filter, search);
   return (
     <PagedTable
       label={t('admin.audit.title')}
@@ -62,17 +103,15 @@ export function AuditTable({ filter, empty }: { filter: AuditFilter; empty: stri
           render: (entry) => (
             <>
               <span className="block whitespace-pre-wrap">{entry.reason}</span>
-              {entry.correlation_id && (
-                <span className="block text-xs break-all text-muted-foreground">
-                  {t('admin.audit.reference', { id: entry.correlation_id })}
-                </span>
-              )}
+              {entry.correlation_id && <AuditReference id={entry.correlation_id} />}
             </>
           ),
         },
       ]}
       query={audit}
       empty={empty}
+      emptyBeforeMore={search ? t('admin.audit.searchContinue') : undefined}
+      moreLabel={search ? t('admin.audit.searchMore') : undefined}
       rowKey={(entry) => entry.id}
     />
   );

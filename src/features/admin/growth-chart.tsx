@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { intlLocale } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { DayCount } from './growth';
 import { useNumber } from './use-number';
@@ -12,12 +11,18 @@ function scale(max: number) {
   return { top: step * 4, ticks: [4, 3, 2, 1, 0].map((n) => n * step) };
 }
 
+function formatCalendarDay(isoDay: string, withYear = false) {
+  const [year, month, day] = isoDay.split('-');
+  const date = `${day}/${month}`;
+  return withYear ? `${date}/${year}` : date;
+}
+
 /**
  * New rows per day, one column each. Today is still running, so its column is hollow. The slider
  * over the plot serves mouse, touch, keyboard and screen readers.
  */
 export function GrowthChart({ days, label }: { days: DayCount[]; label: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { count } = useNumber();
   const [shown, setShown] = useState<number | null>(null);
   const last = days.length - 1;
@@ -25,14 +30,7 @@ export function GrowthChart({ days, label }: { days: DayCount[]; label: string }
   const at = Math.min(shown ?? last, last);
   const point = days[at];
   if (!point) return null;
-  const date = (day: string, style: 'short' | 'long' = 'short') =>
-    new Intl.DateTimeFormat(intlLocale(i18n.language), {
-      day: 'numeric',
-      month: style === 'long' ? 'long' : 'numeric',
-      ...(style === 'long' ? { weekday: 'long' } : {}),
-      timeZone: 'UTC',
-    }).format(new Date(day));
-  const read = `${date(point.day, 'long')}${at === last ? ` (${t('admin.overview.growth.today')})` : ''}`;
+  const read = `${formatCalendarDay(point.day, true)}${at === last ? ` (${t('admin.overview.growth.today')})` : ''}`;
   const every = days.length > 14 ? 7 : days.length > 7 ? 2 : 1;
   return (
     <div>
@@ -106,11 +104,19 @@ export function GrowthChart({ days, label }: { days: DayCount[]; label: string }
         <span />
         <div
           aria-hidden="true"
-          className="mt-1.5 flex h-4 text-xs text-muted-foreground tabular-nums"
+          className="@container mt-1.5 flex h-4 text-xs text-muted-foreground tabular-nums"
         >
           {days.map((day, i) => (
             <span key={day.day} className="flex w-0 flex-1 justify-center whitespace-nowrap">
-              {(last - i) % every === 0 && date(day.day)}
+              {(last - i) % every === 0 && (
+                <span
+                  className={cn(
+                    every < 7 && (last - i) % (every * 2) !== 0 && '@max-[16rem]:hidden',
+                  )}
+                >
+                  {formatCalendarDay(day.day)}
+                </span>
+              )}
             </span>
           ))}
         </div>

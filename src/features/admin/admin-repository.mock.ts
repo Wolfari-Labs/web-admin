@@ -194,6 +194,42 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       due_at: null,
     },
   ];
+  if (recent > 0) {
+    const now = Date.now();
+    const sampleSchedule = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+    events.push({
+      service: 'trip',
+      event_id: mockId(710),
+      event_type: 'TripUpdated',
+      trip_id: trips[0]?.id ?? null,
+      status: 'PENDING',
+      attempt_count: 2,
+      error: 'PUBLISH_FAILED',
+      created_at: sampleSchedule(-3),
+      next_attempt_at: sampleSchedule(2),
+    });
+    const [operation] = operations;
+    if (operation) {
+      operations.push({
+        ...operation,
+        operation_id: mockId(801),
+        state: 'PENDING_RECOVERY',
+        retry_count: 1,
+        started_at: sampleSchedule(-2),
+        updated_at: sampleSchedule(-1),
+        next_retry_at: sampleSchedule(1),
+      });
+    }
+    jobs.push({
+      id: mockId(851),
+      kind: 'REMINDER',
+      state: 'WAITING',
+      attempt_count: 0,
+      error: null,
+      created_at: sampleSchedule(-5),
+      due_at: sampleSchedule(15),
+    });
+  }
   const views: Record<'trip' | 'finance' | 'travel' | 'automation', AuditEntry[]> = {
     trip: [],
     finance: [],
@@ -439,7 +475,7 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       const count = (kind: AdminJob['kind']) => ({
         waiting: { EMAIL: 4, PUSH: 9, REMINDER: 14, PRICE: 7 }[kind],
         retrying: 0,
-        failed: jobs.filter((job) => job.kind === kind).length,
+        failed: jobs.filter((job) => job.kind === kind && job.state === 'FAILED').length,
       });
       return {
         checked_at: new Date().toISOString(),
@@ -491,9 +527,22 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       if (!work) return fail(404, 'RESOURCE_NOT_FOUND');
       if (event?.status === 'PENDING' || operation?.state === 'PENDING_RECOVERY')
         return fail(409, 'STATE_CONFLICT');
-      events = events.map((row) => (row === event ? { ...row, status: 'PENDING' } : row));
+      const queuedAt = new Date().toISOString();
+      events = events.map((row) =>
+        row === event
+          ? { ...row, status: 'PENDING', attempt_count: 0, next_attempt_at: queuedAt }
+          : row,
+      );
       operations = operations.map((row) =>
-        row === operation ? { ...row, state: 'PENDING_RECOVERY' } : row,
+        row === operation
+          ? {
+              ...row,
+              state: 'PENDING_RECOVERY',
+              retry_count: 0,
+              updated_at: queuedAt,
+              next_retry_at: queuedAt,
+            }
+          : row,
       );
       views[event?.service === 'finance' ? 'finance' : 'trip'].unshift({
         id: crypto.randomUUID(),

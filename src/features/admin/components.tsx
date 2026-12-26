@@ -157,27 +157,34 @@ export function Facts({ items }: { items: [label: string, value: ReactNode][] })
 }
 
 export function SearchBox({
+  id,
   label,
+  placeholder = label,
   value,
   onChange,
+  className,
 }: {
+  id?: string;
   label: string;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
-    <div className="relative w-full sm:w-80">
+    <div className={cn('relative w-full sm:w-80', className)}>
       <Search
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
       <Input
+        id={id}
         type="search"
         maxLength={100}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        placeholder={label}
+        placeholder={placeholder}
         className="pl-9 text-sm"
       />
     </div>
@@ -206,6 +213,8 @@ export function PagedTable<T>({
   columns,
   query,
   empty,
+  emptyBeforeMore,
+  moreLabel,
   rowKey,
 }: {
   label: string;
@@ -222,6 +231,8 @@ export function PagedTable<T>({
     fetchNextPage(): unknown;
   };
   empty: string;
+  emptyBeforeMore?: string;
+  moreLabel?: string;
   rowKey: (item: T) => string;
 }) {
   const { t } = useTranslation();
@@ -236,11 +247,29 @@ export function PagedTable<T>({
   if (query.isError && !query.data)
     return <ErrorState error={query.error} onRetry={() => void query.refetch()} className="m-4" />;
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const moreFailed = query.isError && (
+    <span role="alert" className="text-sm text-danger">
+      {t('admin.table.moreFailed')}
+    </span>
+  );
+  const more = query.hasNextPage && (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={query.isPlaceholderData}
+      loading={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      {moreLabel ?? t('admin.table.more')}
+    </Button>
+  );
   if (!items.length)
     return (
-      <p role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">
-        {empty}
-      </p>
+      <div className="grid justify-items-center gap-3 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p role="status">{query.hasNextPage ? (emptyBeforeMore ?? empty) : empty}</p>
+        {moreFailed}
+        {more}
+      </div>
     );
   return (
     <>
@@ -309,21 +338,8 @@ export function PagedTable<T>({
         <span role="status" className="text-sm text-muted-foreground tabular-nums">
           {t('admin.table.shown', { count: items.length })}
         </span>
-        {query.isError && (
-          <span role="alert" className="text-sm text-danger">
-            {t('admin.table.moreFailed')}
-          </span>
-        )}
-        {query.hasNextPage && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={query.isFetchingNextPage}
-            onClick={() => void query.fetchNextPage()}
-          >
-            {t('admin.table.more')}
-          </Button>
-        )}
+        {moreFailed}
+        {more}
       </div>
     </>
   );

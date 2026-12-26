@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/input';
 import { Select, SelectOption } from '@/components/ui/select';
 import { toast } from '@/components/ui/toaster';
 import { isApiError } from '@/lib/api/client';
-import type { AdminHealth, RestartInput } from '../admin-repository';
+import type { AdminEvent, AdminHealth, AdminOperation, RestartInput } from '../admin-repository';
 import { PagedTable, PageHeader, Panel } from '../components';
 import {
   useAdminEvents,
@@ -36,9 +36,31 @@ type Work = { name: string } & (
 );
 type State<V extends keyof typeof STATES> = (typeof STATES)[V][number];
 
-function WorkBadge({ state }: { state: State<keyof typeof STATES> }) {
+function WorkStatus({
+  state,
+  nextAt,
+  retrying = false,
+}: {
+  state: State<keyof typeof STATES>;
+  nextAt: string | null;
+  retrying?: boolean;
+}) {
   const { t } = useTranslation();
-  return <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>;
+  const when = useWhen();
+  const manual = state === 'FAILED' || state === 'NEEDS_REVIEW';
+  const schedule = retrying ? 'admin.work.schedule.retryAt' : 'admin.work.schedule.runAt';
+  return (
+    <div className="grid max-w-36 justify-items-start gap-1 @min-[44rem]:max-w-none">
+      <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {manual
+          ? t('admin.work.schedule.manual')
+          : nextAt
+            ? t(schedule, { time: when(nextAt) })
+            : t('admin.work.schedule.automatic')}
+      </span>
+    </div>
+  );
 }
 
 function Events({
@@ -76,7 +98,13 @@ function Events({
         {
           label: t('admin.users.columns.status'),
           mobile: 'status',
-          render: () => <WorkBadge state={state} />,
+          render: (event) => (
+            <WorkStatus
+              state={event.status}
+              nextAt={event.next_attempt_at}
+              retrying={event.attempt_count > 0}
+            />
+          ),
         },
         {
           label: t('admin.work.error'),
@@ -92,24 +120,31 @@ function Events({
           className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
           render: (event) => when(event.created_at),
         },
-        {
-          label: t('admin.work.action'),
-          mobile: 'action',
-          render: (event) =>
-            event.status === 'FAILED' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onRestart({ kind: 'event', id: event.event_id, service, name: event.event_type })
-                }
-              >
-                {t('admin.work.restart.event.button')}
-              </Button>
-            ) : (
-              t('admin.work.automatic')
-            ),
-        },
+        ...(state === 'FAILED'
+          ? [
+              {
+                label: t('admin.work.action'),
+                mobile: 'action' as const,
+                render: (event: AdminEvent) =>
+                  event.status === 'FAILED' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onRestart({
+                          kind: 'event',
+                          id: event.event_id,
+                          service,
+                          name: event.event_type,
+                        })
+                      }
+                    >
+                      {t('admin.work.restart.event.button')}
+                    </Button>
+                  ),
+              },
+            ]
+          : []),
       ]}
       query={useAdminEvents({ service, status: state })}
       empty={t('admin.work.none')}
@@ -149,7 +184,9 @@ function Operations({
         {
           label: t('admin.users.columns.status'),
           mobile: 'status',
-          render: () => <WorkBadge state={state} />,
+          render: (operation) => (
+            <WorkStatus state={operation.state} nextAt={operation.next_retry_at} retrying />
+          ),
         },
         {
           label: t('admin.audit.columns.actor'),
@@ -166,28 +203,30 @@ function Operations({
           className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
           render: (operation) => when(operation.started_at),
         },
-        {
-          label: t('admin.work.action'),
-          mobile: 'action',
-          render: (operation) =>
-            operation.state === 'NEEDS_REVIEW' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onRestart({
-                    kind: 'operation',
-                    id: operation.operation_id,
-                    name: operation.type,
-                  })
-                }
-              >
-                {t('admin.work.restart.operation.button')}
-              </Button>
-            ) : (
-              t('admin.work.automatic')
-            ),
-        },
+        ...(state === 'NEEDS_REVIEW'
+          ? [
+              {
+                label: t('admin.work.action'),
+                mobile: 'action' as const,
+                render: (operation: AdminOperation) =>
+                  operation.state === 'NEEDS_REVIEW' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onRestart({
+                          kind: 'operation',
+                          id: operation.operation_id,
+                          name: operation.type,
+                        })
+                      }
+                    >
+                      {t('admin.work.restart.operation.button')}
+                    </Button>
+                  ),
+              },
+            ]
+          : []),
       ]}
       query={useAdminOperations({ state })}
       empty={t('admin.work.none')}
@@ -212,7 +251,9 @@ function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jo
         {
           label: t('admin.users.columns.status'),
           mobile: 'status',
-          render: () => <WorkBadge state={state} />,
+          render: (job) => (
+            <WorkStatus state={job.state} nextAt={job.due_at} retrying={job.state === 'RETRYING'} />
+          ),
         },
         {
           label: t('admin.work.error'),
