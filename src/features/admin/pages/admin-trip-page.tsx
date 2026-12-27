@@ -35,7 +35,7 @@ function CopyTripId({ tripId }: { tripId: string }) {
           <button
             type="button"
             aria-describedby={hintId}
-            className="relative top-[2px] block w-fit max-w-full cursor-pointer break-all text-left text-xs leading-none text-muted-foreground underline-offset-4 hover:underline focus-visible:underline"
+            className="relative top-[2px] block w-fit max-w-full cursor-pointer text-left text-xs leading-none break-all text-muted-foreground underline-offset-4 hover:underline focus-visible:underline"
             onClick={() => void copy()}
           >
             {tripId}
