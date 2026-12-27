@@ -1,3 +1,5 @@
+import { UserCopy } from '../user-copy';
+import { SessionPanel } from '../session-panel';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +31,7 @@ export function AdminUserPage() {
       <PageHeader
         back={{ to: '/users', label: t('admin.user.back') }}
         title={user?.full_name ?? t('admin.users.title')}
-        body={user?.email}
+        body={user && <UserCopy field="email" value={user.email} />}
       >
         {user && actionable && (
           <div className="flex flex-wrap gap-2">
@@ -75,6 +77,7 @@ export function AdminUserPage() {
               )}
               <Facts
                 items={[
+                  [t('admin.userCopy.idTitle'), <UserCopy key="id" field="id" value={user.id} />],
                   [t('admin.user.status'), <UserBadges key="status" user={user} />],
                   [
                     t('admin.user.email'),
@@ -102,6 +105,7 @@ export function AdminUserPage() {
                 ]}
               />
             </Panel>
+            {actionable && <SessionPanel key={user.id} user={user} />}
             <Panel aria-labelledby="admin-user-messages">
               <div className="grid gap-1 px-5 pt-4 pb-3">
                 <h2 id="admin-user-messages" className="text-base font-semibold text-ink">

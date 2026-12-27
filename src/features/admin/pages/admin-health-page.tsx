@@ -1,3 +1,4 @@
+import { MetricsPanel } from '../metrics-panel';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/card';
@@ -42,7 +43,8 @@ export function AdminHealthPage() {
       ) : !health.data ? (
         <ErrorState error={health.error} onRetry={() => void health.refetch()} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <div className="health-panels grid grid-cols-[minmax(0,1fr)] gap-4">
+          <MetricsPanel metrics={health.data.metrics} />
           <div className="grid gap-4 lg:grid-cols-2">
             <ServicesPanel services={health.data.services} />
             <Section id="admin-dead" title={t('admin.health.dead')}>

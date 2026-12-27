@@ -1,3 +1,4 @@
+import { UserCopy } from '../user-copy';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/ui/avatar';
@@ -96,7 +97,9 @@ export function AdminUsersPage() {
                     >
                       {user.full_name}
                     </Link>
-                    <span className="block text-muted-foreground">{user.email}</span>
+                    <span className="block text-sm">
+                      <UserCopy field="email" value={user.email} />
+                    </span>
                   </span>
                 </span>
               ),

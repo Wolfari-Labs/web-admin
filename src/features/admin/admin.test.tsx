@@ -61,6 +61,43 @@ describe('admin API repository', () => {
 });
 
 describe('admin console', () => {
+  it('copies email in the list and exposes the user ID only in account detail', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'giabao@' })).items;
+    const user = open('/users', admin);
+    const email = 'Sao chép email ' + account!.email;
+    const id = 'Sao chép ID người dùng ' + account!.id;
+    await user.click(await screen.findByRole('button', { name: email }, LONG));
+    expect(await navigator.clipboard.readText()).toBe(account!.email);
+    expect(screen.queryByRole('button', { name: id })).toBeNull();
+    await user.click(screen.getByRole('link', { name: account!.full_name }));
+    await user.click(await screen.findByRole('button', { name: id }, LONG));
+    expect(await navigator.clipboard.readText()).toBe(account!.id);
+    await user.click(screen.getByRole('button', { name: email }));
+    expect(await navigator.clipboard.readText()).toBe(account!.email);
+  });
+  it('warns from 80 percent and marks 90 percent critical', async () => {
+    const admin = createMockAdminRepository();
+    const health = await admin.health();
+    vi.spyOn(admin, 'health').mockResolvedValue({
+      ...health,
+      metrics: { ...health.metrics!, cpu: 79.9, ram: 80, disk: 90 },
+    });
+    open('/health', admin);
+    expect((await screen.findByText('CPU', undefined, LONG)).parentElement).not.toHaveTextContent(
+      'Cảnh báo',
+    );
+    expect(screen.getByText('RAM').parentElement).toHaveTextContent('Cảnh báo');
+    expect(screen.getByText('Ổ đĩa').parentElement).toHaveTextContent('Nguy cấp');
+  });
+
+  it('copies the full transaction reference when clicked', async () => {
+    const user = open('/payments', createMockAdminRepository());
+    const code = (await screen.findAllByRole('button', { name: /^FT2635/ }, LONG))[0]!;
+    await user.click(code);
+    expect(await navigator.clipboard.readText()).toBe(code.textContent);
+  });
+
   it('opens the overview from the header title with another page in history', async () => {
     const user = open('/users?status=LOCKED');
     await user.click(await screen.findByRole('link', { name: 'Nhật ký' }, LONG));
@@ -155,6 +192,23 @@ describe('admin console', () => {
     expect(dialog).not.toBeInTheDocument();
   });
 
+  it('revokes just the selected device and preserves the other session', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'giabao@' })).items;
+    const user = open('/users/' + account!.id, admin);
+    const buttons = await screen.findAllByRole('button', { name: 'Thu hồi phiên' }, LONG);
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[0]!);
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox'), REASON);
+    await user.click(dialog.getByRole('button', { name: 'Thu hồi phiên' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Thu hồi phiên' })).toHaveLength(1),
+    );
+    expect(screen.getByText('Safari / iOS')).toBeVisible();
+    expect((await admin.user(account!.id)).active_sessions).toBe(1);
+  });
+
   it('AD-06 offers no action on an administrator; other failures keep the typed reason', async () => {
     const admin = createMockAdminRepository();
     const [operator] = (await admin.users({ q: 'ops@' })).items;
@@ -235,6 +289,19 @@ describe('admin console', () => {
     await user.click(await screen.findByRole('link', { name: 'Huế – Hội An' }, LONG));
     expect(await screen.findByText('Chưa có quỹ', undefined, LONG)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Xem quỹ' })).not.toBeInTheDocument();
+  });
+
+  it('shows missing storage as unavailable and preserves zero errors', async () => {
+    const admin = createMockAdminRepository();
+    const health = await admin.health();
+    vi.spyOn(admin, 'health').mockResolvedValue({
+      ...health,
+      metrics: { ...health.metrics!, minio: null, error_rate: 0 },
+    });
+    open('/health', admin);
+    expect(await screen.findByText('MinIO', undefined, LONG)).toBeVisible();
+    expect(screen.getByText('MinIO').parentElement).toHaveTextContent('Chưa có dữ liệu');
+    expect(screen.getByText('Tỷ lệ lỗi HTTP 5xx').parentElement).toHaveTextContent('0%');
   });
 
   it('AD-13 leads from a failure count to a replay with a reason, and logs it once', async () => {

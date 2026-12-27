@@ -1,5 +1,21 @@
 @import 'tailwindcss';
 
+:is(.health-panels, .provider-panels) .section-heading {
+  background-color: #e2f4e9;
+  border-color: #c6e4d2;
+}
+
+:is(.health-panels, .provider-panels) .section-heading,
+.health-panels .section-heading h2 {
+  color: #17553a;
+}
+
+.provider-panels .section-heading[data-enabled='false'] {
+  background-color: #e5e7eb;
+  border-color: #d1d5db;
+  color: #374151;
+}
+
 /* Dark mode follows data-theme on <html> (set before first paint in index.html). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
