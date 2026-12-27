@@ -73,6 +73,13 @@ export const createAppRouter = () =>
               ...lazyPage(() => import('@/features/admin/pages/admin-work-page'), 'AdminWorkPage'),
             },
             {
+              path: 'payments',
+              ...lazyPage(
+                () => import('@/features/admin/pages/admin-payments-page'),
+                'AdminPaymentsPage',
+              ),
+            },
+            {
               path: 'providers',
               ...lazyPage(
                 () => import('@/features/admin/pages/admin-providers-page'),

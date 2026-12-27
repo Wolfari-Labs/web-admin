@@ -24,7 +24,9 @@ export async function searchAuditPage(
   signal: AbortSignal,
 ) {
   const isEmail = term.includes('@');
-  const needsTripNames = filter.service === 'finance' && !isEmail && !UUID.test(term);
+  // Finance knows no trip names, so its rows are found through the trips themselves.
+  const needsTripNames =
+    (filter.service === 'finance' || filter.service === 'all') && !isEmail && !UUID.test(term);
   const lookup = { q: term, limit: PAGE_SIZE };
   const [page, users, trips] = await Promise.all([
     admin.audit({ ...filter, limit: PAGE_SIZE }, cursor, signal),

@@ -9,6 +9,8 @@ import { ErrorState } from '@/components/ui/states';
 import type { UserAction } from '../admin-repository';
 import { AuditTable } from '../audit-table';
 import { Facts, PageHeader, Panel, UserBadges } from '../components';
+import { JobsTable } from '../jobs-table';
+import { RestartDialog, type Work } from '../restart-dialog';
 import { useWhen } from '../use-when';
 import { useAdminUser } from '../queries';
 import { UserActionDialog } from '../user-action-dialog';
@@ -19,6 +21,7 @@ export function AdminUserPage() {
   const when = useWhen();
   const query = useAdminUser(userId);
   const [action, setAction] = useState<UserAction | null>(null);
+  const [work, setWork] = useState<Work | null>(null);
   const user = query.data;
   const actionable = user?.system_role === 'USER';
   return (
@@ -66,7 +69,7 @@ export function AdminUserPage() {
                 {t('admin.user.account')}
               </h2>
               {!actionable && (
-                <p className="px-4 pt-1 text-sm text-muted-foreground">
+                <p className="px-5 pt-1 text-sm text-muted-foreground">
                   {t('admin.user.adminNote')}
                 </p>
               )}
@@ -99,6 +102,20 @@ export function AdminUserPage() {
                 ]}
               />
             </Panel>
+            <Panel aria-labelledby="admin-user-messages">
+              <div className="grid gap-1 px-5 pt-4 pb-3">
+                <h2 id="admin-user-messages" className="text-base font-semibold text-ink">
+                  {t('admin.user.messages')}
+                </h2>
+                <p className="text-sm text-muted-foreground">{t('admin.user.messagesBody')}</p>
+              </div>
+              <JobsTable
+                filter={{ user_id: user.id }}
+                label={t('admin.user.messages')}
+                empty={t('admin.user.noMessages')}
+                onRestart={setWork}
+              />
+            </Panel>
             <Panel aria-labelledby="admin-user-history">
               <h2
                 id="admin-user-history"
@@ -109,6 +126,7 @@ export function AdminUserPage() {
               <AuditTable filter={{ target_id: user.id }} empty={t('admin.user.noHistory')} />
             </Panel>
           </div>
+          {work && <RestartDialog work={work} onClose={() => setWork(null)} />}
           {action && (
             <UserActionDialog user={user} action={action} onClose={() => setAction(null)} />
           )}

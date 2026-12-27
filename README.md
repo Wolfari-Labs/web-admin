@@ -1,15 +1,16 @@
 # Wolfari Admin
 
-The operator console for [Wolfari](https://github.com/Wolfari-Labs/Wolfari-backend): accounts, trips, service health, failed work, outside providers and the audit log. It is a separate app from the [user web](https://github.com/Wolfari-Labs/Wolfari-web-new) and runs on its own site.
+The operator console for [Wolfari](https://github.com/Wolfari-Labs/Wolfari-backend): accounts, trips, service health, failed work, uncredited money, outside providers and the audit log. It is a separate app from the [user web](https://github.com/Wolfari-Labs/Wolfari-web-new) and runs on its own site.
 
-| Page         | What an operator can do                                                 |
-| ------------ | ----------------------------------------------------------------------- |
-| Overview     | See accounts, trips, failed work and which services respond             |
-| Users        | Find an account; lock, unlock or sign it out everywhere                 |
-| Trips        | Find a trip; open its plan or fund read-only, after giving a reason     |
-| Health, Work | See what is waiting or failed; replay an event or retry an operation    |
-| Providers    | Switch weather, places, routes or fares off and on; lower a daily limit |
-| Audit log    | See who did what, when and why                                          |
+| Page             | What an operator can do                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Overview         | See accounts, trips, failed work and which services respond                                                      |
+| Users            | Find an account; lock, unlock or sign it out everywhere; see whether its emails and notifications were sent      |
+| Trips            | Find a trip; open its plan or fund read-only, after giving a reason                                              |
+| Health, Work     | See what is waiting or failed; replay an event, retry an operation or run a failed email, push or reminder again |
+| Uncredited money | See payments that reached no fund and who has to settle them; view only                                          |
+| Providers        | Switch weather, places, routes or fares off and on; lower a daily limit                                          |
+| Audit log        | See who did what, when and why, across all services or one                                                       |
 
 Every change asks for a reason and is written to the audit log by the service that owns the data. The Gateway and Identity check the administrator role on every request; hiding a page here is only a convenience.
 

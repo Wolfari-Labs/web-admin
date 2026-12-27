@@ -26,21 +26,27 @@ function Figure({
   value,
   to,
   chart,
+  note,
   children,
 }: {
   kind: 'waiting' | 'locked' | 'users' | 'trips';
   value: number | null | undefined;
   to: string;
   chart?: ReactNode;
+  /** A second figure with a list of its own. */
+  note?: { to: string; text: string };
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { count } = useNumber();
   return (
-    <li className="flex border-border even:border-l max-xl:nth-[n+3]:border-t xl:not-first:border-l">
+    <li className="flex flex-col border-border even:border-l max-xl:nth-[n+3]:border-t xl:not-first:border-l">
       <Link
         to={to}
-        className="flex flex-1 flex-col px-4 py-4 text-sm hover:bg-surface-muted/60 focus-visible:-outline-offset-3 sm:px-5"
+        className={cn(
+          'flex flex-col px-4 pt-4 text-sm hover:bg-surface-muted/60 focus-visible:-outline-offset-3 sm:px-5',
+          !note && 'flex-1 pb-4',
+        )}
       >
         <span className="text-muted-foreground">{t(`admin.overview.tiles.${kind}`)}</span>
         <span className="mt-1 mb-1.5 flex flex-wrap items-end justify-between gap-2">
@@ -55,6 +61,14 @@ function Figure({
         </span>
         {children && <span className="block text-muted-foreground">{children}</span>}
       </Link>
+      {note && (
+        <Link
+          to={note.to}
+          className="px-4 pb-4 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:-outline-offset-3 sm:px-5"
+        >
+          {note.text}
+        </Link>
+      )}
     </li>
   );
 }
@@ -120,9 +134,15 @@ function Tiles({ overview: { users, trips } }: { overview: AdminOverview }) {
           </>
         )}
       </Figure>
-      <Figure kind="locked" value={users.locked} to="/users?status=LOCKED">
-        <>{t('admin.overview.notes.unverified', { count: users.unverified })}</>
-      </Figure>
+      <Figure
+        kind="locked"
+        value={users.locked}
+        to="/users?status=LOCKED"
+        note={{
+          to: '/users?status=ACTIVE&verified=false',
+          text: t('admin.overview.notes.unverified', { count: users.unverified }),
+        }}
+      />
       <Figure
         kind="users"
         value={users.new_last_7_days}
