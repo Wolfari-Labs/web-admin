@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Section } from './components';
 import { useRecentActions } from './queries';
+import { useCodeName } from './use-code-name';
 import { actionTone, DOT } from './status';
 import { useWhen } from './use-when';
 
@@ -11,6 +12,7 @@ import { useWhen } from './use-when';
 export function ActivityPanel({ className }: { className?: string }) {
   const { t } = useTranslation();
   const when = useWhen();
+  const codeName = useCodeName();
   const recent = useRecentActions();
   return (
     <Section
@@ -30,10 +32,12 @@ export function ActivityPanel({ className }: { className?: string }) {
         <Skeleton className="m-5 h-40" />
       ) : (
         <>
-          {recent.data.unread.length > 0 && (
+          {recent.data.unavailable.length > 0 && (
             <p className="px-5 pt-4 text-sm font-medium text-danger">
               {t('admin.overview.activity.unread', {
-                names: recent.data.unread.map((name) => t(`admin.audit.logs.${name}`)).join(', '),
+                names: recent.data.unavailable
+                  .map((name) => t(`admin.audit.logs.${name}`))
+                  .join(', '),
               })}
             </p>
           )}
@@ -64,7 +68,7 @@ export function ActivityPanel({ className }: { className?: string }) {
                       {name ?? id}
                     </Link>
                   ) : (
-                    (entry.detail ?? name)
+                    (codeName('types', entry.detail) ?? name)
                   )}
                   <span className="block text-muted-foreground">{entry.reason}</span>
                   <span className="block text-xs text-muted-foreground tabular-nums">
@@ -77,7 +81,7 @@ export function ActivityPanel({ className }: { className?: string }) {
               );
             })}
           </ol>
-          {!recent.data.items.length && !recent.data.unread.length && (
+          {!recent.data.items.length && !recent.data.unavailable.length && (
             <p className="px-5 py-4 text-sm text-muted-foreground">
               {t('admin.overview.activity.none')}
             </p>

@@ -21,6 +21,7 @@ async function calm() {
       events: { identity: events, trip: events, finance: events },
       operations: { needs_review: 0, recovering: 1 },
       jobs: { EMAIL: jobs, PUSH: jobs, REMINDER: jobs, PRICE: jobs },
+      payments: { unclaimed: 0, waiting_holder: 2 },
       dead_letters: { ACCOUNT_EMAIL: 0, INVITATION: 0, PRICE_WATCH: 0, DRESSCODE: 0, FINANCE: 0 },
     },
     providers: { travel: [], automation: [] },
@@ -65,6 +66,17 @@ describe('what needs attention', () => {
       expect.objectContaining({ parts: ['health', 'travel', 'automation'] }),
     ]);
     expect(ids(undefined, undefined)).toEqual([]);
+  });
+
+  it('reminds of money nobody can settle in the app without calling it urgent', async () => {
+    const { health, providers } = await calm();
+    const payments = { unclaimed: 3, waiting_holder: 0 };
+    expect(findIssues({ ...health, payments }, providers)).toEqual([
+      { id: 'payments', level: 'notice', kind: 'payments', count: 3 },
+    ]);
+    expect(findIssues({ ...health, payments: null }, providers)).toEqual([
+      expect.objectContaining({ kind: 'unread', parts: ['payments'] }),
+    ]);
   });
 
   it('is urgent once a daily limit is used up', async () => {

@@ -4,6 +4,7 @@ import type {
   AdminEvent,
   AdminJob,
   AdminOperation,
+  AdminPayment,
   AdminProvider,
   AdminProviders,
   AdminRepository,
@@ -11,6 +12,7 @@ import type {
   AdminUserDetail,
   AuditAction,
   AuditEntry,
+  AuditPage,
   Page,
   UserStatus,
 } from './admin-repository';
@@ -35,9 +37,9 @@ const mockId = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, 
 const fail = (status: number, code: string, details?: unknown): never => {
   throw new ApiError({ status, code, details });
 };
-function page<T>(items: T[], cursor?: string): Page<T> {
+function page<T>(items: T[], cursor?: string, limit = PAGE): Page<T> {
   const start = Number(cursor ?? 0);
-  const end = start + PAGE;
+  const end = start + limit;
   return structuredClone({
     items: items.slice(start, end),
     next_cursor: end < items.length ? String(end) : null,
@@ -183,16 +185,71 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
     updated_at: '2026-12-19T04:00:00.000Z',
     next_retry_at: null,
   }));
-  const jobs: AdminJob[] = [
-    {
-      id: mockId(850),
+  /** `user` stays in the mock: the server filters by it and never returns it. */
+  const job = (
+    n: number,
+    user: number | null,
+    values: Pick<AdminJob, 'kind' | 'type' | 'state' | 'error'> & Partial<AdminJob>,
+  ) => ({
+    user: user && mockId(user),
+    id: mockId(850 + n),
+    attempt_count: 1,
+    created_at: `2026-12-2${n}T03:00:00.000Z`,
+    due_at: null,
+    sent_at: null,
+    retryable: values.state === 'FAILED' && values.kind !== 'PRICE',
+    ...values,
+  });
+  let jobs = [
+    job(3, 2, {
+      kind: 'PUSH',
+      type: 'CONTRIBUTION_REQUESTED',
+      state: 'SKIPPED',
+      error: 'SUPPRESSED',
+    }),
+    job(2, 2, {
       kind: 'EMAIL',
+      type: 'TRIP_INVITATION',
+      state: 'SENT',
+      error: null,
+      sent_at: '2026-12-22T03:00:04.000Z',
+    }),
+    job(0, 2, {
+      kind: 'EMAIL',
+      type: 'ACCOUNT_EMAIL',
       state: 'FAILED',
-      attempt_count: 6,
       error: 'DELIVERY_FAILED',
-      created_at: '2026-12-20T03:00:00.000Z',
-      due_at: null,
-    },
+      attempt_count: 6,
+    }),
+  ];
+  const payment = (n: number, values: Partial<AdminPayment>): AdminPayment => ({
+    id: mockId(870 + n),
+    source: 'BANK',
+    provider: 'SEPAY',
+    state: 'UNCLAIMED',
+    reason: 'UNKNOWN_REFERENCE',
+    reference: `FT2635${n}081442`,
+    amount: null,
+    trip_id: null,
+    holder_user_id: null,
+    holder_name: null,
+    received_at: `2026-12-2${n}T03:00:00.000Z`,
+    ...values,
+  });
+  const fund = {
+    trip_id: trips[0]?.id ?? null,
+    holder_user_id: trips[0]?.owner_user_id ?? null,
+    holder_name: trips[0]?.owner_name ?? null,
+  };
+  const payments = [
+    payment(4, { amount: '500000' }),
+    payment(3, { state: 'WAITING_HOLDER', reason: 'AMOUNT_MISMATCH', ...fund }),
+    payment(1, {
+      source: 'GATEWAY',
+      provider: 'PAYOS',
+      reason: 'LATE_OR_CONFLICTING_SUCCESS',
+      ...fund,
+    }),
   ];
   if (recent > 0) {
     const now = Date.now();
@@ -220,15 +277,33 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
         next_retry_at: sampleSchedule(1),
       });
     }
-    jobs.push({
-      id: mockId(851),
-      kind: 'REMINDER',
-      state: 'WAITING',
-      attempt_count: 0,
-      error: null,
-      created_at: sampleSchedule(-5),
-      due_at: sampleSchedule(15),
-    });
+    jobs.push(
+      job(1, 3, {
+        kind: 'REMINDER',
+        type: 'ACTIVITY',
+        state: 'WAITING',
+        attempt_count: 0,
+        error: null,
+        created_at: sampleSchedule(-5),
+        due_at: sampleSchedule(15),
+      }),
+      job(4, null, {
+        kind: 'PRICE',
+        type: null,
+        state: 'FAILED',
+        error: 'PROVIDER_TIMEOUT',
+        attempt_count: 3,
+        created_at: sampleSchedule(-90),
+      }),
+      job(5, 3, {
+        kind: 'PUSH',
+        type: 'CONTRIBUTION_DUE_SOON',
+        state: 'FAILED',
+        error: 'ProviderError',
+        attempt_count: 5,
+        created_at: sampleSchedule(-40),
+      }),
+    );
   }
   const views: Record<'trip' | 'finance' | 'travel' | 'automation', AuditEntry[]> = {
     trip: [],
@@ -267,6 +342,7 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
     log = [
       {
         id: crypto.randomUUID(),
+        service: 'identity',
         action,
         target: { type: 'USER', id: user.id, name: user.full_name },
         detail: null,
@@ -333,11 +409,13 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
         },
       };
     },
-    async users({ q = '', status }, cursor) {
+    async users({ q = '', status, role, verified }, cursor) {
       const wanted = foldText(q.trim());
       const found = users.filter(
         (user) =>
           (!status || user.status === status) &&
+          (!role || user.system_role === role) &&
+          (verified === undefined || Boolean(user.email_verified_at) === verified) &&
           (foldText(user.full_name).includes(wanted) || foldText(user.email).includes(wanted)),
       );
       return page(found, cursor);
@@ -413,6 +491,7 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       const service = scope === 'PLAN' ? 'trip' : 'finance';
       views[service].unshift({
         id: crypto.randomUUID(),
+        service,
         action: 'ADMIN_SUPPORT_VIEWED',
         target: { type: 'TRIP', id: trip.id, name: service === 'trip' ? trip.name : null },
         detail: null,
@@ -513,6 +592,10 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
           REMINDER: count('REMINDER'),
           PRICE: count('PRICE'),
         },
+        payments: {
+          unclaimed: payments.filter((row) => row.state === 'UNCLAIMED').length,
+          waiting_holder: payments.filter((row) => row.state === 'WAITING_HOLDER').length,
+        },
         dead_letters: {
           ACCOUNT_EMAIL: 0,
           INVITATION: 2,
@@ -534,13 +617,64 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
         cursor,
       );
     },
-    async jobs({ kind, state = 'FAILED' }, cursor) {
+    async jobs({ kind, user_id, state = user_id ? undefined : 'FAILED' }, cursor) {
+      const found = jobs.filter(
+        (row) =>
+          (!state || row.state === state) &&
+          (!kind || row.kind === kind) &&
+          (!user_id || row.user === user_id),
+      );
       return page(
-        jobs.filter((job) => job.state === state && (!kind || job.kind === kind)),
+        found
+          .map(({ user: _user, ...row }) => row)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        cursor,
+      );
+    },
+    async payments({ state = 'UNCLAIMED' }, cursor) {
+      return page(
+        payments.filter((row) => row.state === state),
         cursor,
       );
     },
     async restart(input) {
+      const queuedAt = new Date().toISOString();
+      const record = (
+        service: 'trip' | 'finance' | 'automation',
+        entry: Pick<AuditEntry, 'action' | 'target' | 'detail'>,
+      ) =>
+        views[service].unshift({
+          id: crypto.randomUUID(),
+          service,
+          ...entry,
+          actor: operator,
+          reason: input.reason,
+          correlation_id: crypto.randomUUID(),
+          occurred_at: queuedAt,
+        });
+      if (input.kind === 'job') {
+        const failed = jobs.find((row) => row.id === input.id);
+        if (!failed) return fail(404, 'RESOURCE_NOT_FOUND');
+        if (!failed.retryable) return fail(409, 'STATE_CONFLICT');
+        jobs = jobs.map((row) =>
+          row === failed
+            ? {
+                ...row,
+                state: 'WAITING' as const,
+                attempt_count: 0,
+                error: null,
+                due_at: queuedAt,
+                retryable: false,
+              }
+            : row,
+        );
+        record('automation', {
+          action: 'ADMIN_JOB_RETRIED',
+          target: { type: 'JOB', id: failed.id, name: null },
+          detail: failed.type,
+        });
+        return;
+      }
       const event = events.find((row) => input.kind === 'event' && row.event_id === input.id);
       const operation = operations.find(
         (row) => input.kind === 'operation' && row.operation_id === input.id,
@@ -549,7 +683,6 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       if (!work) return fail(404, 'RESOURCE_NOT_FOUND');
       if (event?.status === 'PENDING' || operation?.state === 'PENDING_RECOVERY')
         return fail(409, 'STATE_CONFLICT');
-      const queuedAt = new Date().toISOString();
       events = events.map((row) =>
         row === event
           ? { ...row, status: 'PENDING', attempt_count: 0, next_attempt_at: queuedAt }
@@ -566,15 +699,10 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
             }
           : row,
       );
-      views[event?.service === 'finance' ? 'finance' : 'trip'].unshift({
-        id: crypto.randomUUID(),
+      record(event?.service === 'finance' ? 'finance' : 'trip', {
         action: event ? 'ADMIN_EVENT_REPLAYED' : 'ADMIN_OPERATION_RETRIED',
         target: { type: 'TRIP', id: work.trip_id ?? '', name: null },
         detail: event?.event_type ?? operation?.type ?? null,
-        actor: operator,
-        reason: input.reason,
-        correlation_id: crypto.randomUUID(),
-        occurred_at: new Date().toISOString(),
       });
     },
     async providers() {
@@ -591,6 +719,7 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       Object.assign(row, { enabled, daily_limit: dailyLimit, version: row.version + 1 });
       views[service].unshift({
         id: crypto.randomUUID(),
+        service,
         action: 'ADMIN_PROVIDER_UPDATED',
         target: { type: 'PROVIDER', id: row.provider, name: null },
         detail,
@@ -600,17 +729,19 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
         occurred_at: new Date().toISOString(),
       });
     },
-    async audit(filter, cursor) {
-      const service = filter.service ?? 'identity';
-      const found = (service === 'identity' ? log : views[service]).filter(
-        (entry) =>
-          (!filter.action || entry.action === filter.action) &&
-          (!filter.target_id || entry.target.id === filter.target_id) &&
-          (!filter.actor_user_id || entry.actor.id === filter.actor_user_id) &&
-          (!filter.from || Date.parse(entry.occurred_at) >= Date.parse(filter.from)) &&
-          (!filter.to || Date.parse(entry.occurred_at) < Date.parse(filter.to)),
-      );
-      return page(found, cursor);
+    async audit({ service = 'identity', limit, ...filter }, cursor): Promise<AuditPage> {
+      const logs = { identity: log, ...views };
+      const found = (service === 'all' ? Object.values(logs).flat() : logs[service])
+        .filter(
+          (entry) =>
+            (!filter.action || entry.action === filter.action) &&
+            (!filter.target_id || entry.target.id === filter.target_id) &&
+            (!filter.actor_user_id || entry.actor.id === filter.actor_user_id) &&
+            (!filter.from || Date.parse(entry.occurred_at) >= Date.parse(filter.from)) &&
+            (!filter.to || Date.parse(entry.occurred_at) < Date.parse(filter.to)),
+        )
+        .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+      return { ...page(found, cursor, limit), unavailable: [] };
     },
   };
 }

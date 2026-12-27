@@ -15,12 +15,22 @@ const STATUSES = [
   'ANONYMIZED',
 ] as const satisfies UserStatus[];
 
+const ROLES = ['USER', 'ADMIN'] as const;
+const VERIFIED = ['true', 'false'] as const;
+
 export function AdminUsersPage() {
   const { t } = useTranslation();
   const when = useWhen();
   const { params, q, text, setText, setFilter } = useUrlFilters();
   const status = STATUSES.find((value) => value === params.get('status'));
-  const filter: UserFilter = { ...(q ? { q } : {}), ...(status ? { status } : {}) };
+  const role = ROLES.find((value) => value === params.get('role'));
+  const verified = VERIFIED.find((value) => value === params.get('verified'));
+  const filter: UserFilter = {
+    ...(q ? { q } : {}),
+    ...(status ? { status } : {}),
+    ...(role ? { role } : {}),
+    ...(verified ? { verified: verified === 'true' } : {}),
+  };
   const users = useAdminUsers(filter);
   return (
     <>
@@ -38,6 +48,32 @@ export function AdminUsersPage() {
             {STATUSES.map((value) => (
               <SelectOption key={value} value={value}>
                 {t(`admin.users.status.${value}`)}
+              </SelectOption>
+            ))}
+          </Select>
+          <Select
+            aria-label={t('admin.users.filterRole')}
+            value={role ?? ''}
+            onValueChange={(value) => setFilter('role', value)}
+            className="sm:w-48"
+          >
+            <SelectOption value="">{t('admin.users.anyRole')}</SelectOption>
+            {ROLES.map((value) => (
+              <SelectOption key={value} value={value}>
+                {t(`admin.users.role.${value}`)}
+              </SelectOption>
+            ))}
+          </Select>
+          <Select
+            aria-label={t('admin.users.filterVerified')}
+            value={verified ?? ''}
+            onValueChange={(value) => setFilter('verified', value)}
+            className="sm:w-48"
+          >
+            <SelectOption value="">{t('admin.users.anyVerified')}</SelectOption>
+            {VERIFIED.map((value) => (
+              <SelectOption key={value} value={value}>
+                {t(value === 'true' ? 'admin.users.verifiedEmail' : 'admin.users.unverifiedEmail')}
               </SelectOption>
             ))}
           </Select>

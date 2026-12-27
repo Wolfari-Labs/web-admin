@@ -8,16 +8,23 @@ import { AuditTable } from '../audit-table';
 import { PageHeader, Panel, SearchBox } from '../components';
 import { useUrlFilters } from '../use-url-filters';
 
-const ACTIONS = [
-  'USER_LOCKED',
-  'USER_UNLOCKED',
-  'USER_SESSIONS_REVOKED',
-  'ADMIN_GRANTED',
-  'ADMIN_REVOKED',
-  'ADMIN_EVENT_REPLAYED',
-] as const satisfies AuditAction[];
-
 const SERVICES = ['identity', 'trip', 'finance', 'travel', 'automation'] as const;
+/** What each service records. */
+const ACTIONS_OF: Record<(typeof SERVICES)[number], AuditAction[]> = {
+  identity: [
+    'USER_LOCKED',
+    'USER_UNLOCKED',
+    'USER_SESSIONS_REVOKED',
+    'ADMIN_GRANTED',
+    'ADMIN_REVOKED',
+    'ADMIN_EVENT_REPLAYED',
+  ],
+  trip: ['ADMIN_SUPPORT_VIEWED', 'ADMIN_EVENT_REPLAYED', 'ADMIN_OPERATION_RETRIED'],
+  finance: ['ADMIN_SUPPORT_VIEWED', 'ADMIN_EVENT_REPLAYED'],
+  travel: ['ADMIN_PROVIDER_UPDATED'],
+  automation: ['ADMIN_JOB_RETRIED', 'ADMIN_PROVIDER_UPDATED'],
+};
+const ALL_ACTIONS = [...new Set(SERVICES.flatMap((service) => ACTIONS_OF[service]))];
 const field = 'grid min-w-0 gap-1.5';
 
 /** A day in Vietnam; `after` moves to the next midnight, because `to` is exclusive. */
@@ -30,13 +37,13 @@ function midnight(day: string | null, after = 0): string | undefined {
 export function AdminAuditPage() {
   const { t } = useTranslation();
   const { params, q, text, setText, setFilter, clear } = useUrlFilters();
-  const service = SERVICES.find((value) => value === params.get('service')) ?? 'identity';
-  const hasActions = service === 'identity';
-  const action = hasActions ? ACTIONS.find((value) => value === params.get('action')) : undefined;
+  const service = SERVICES.find((value) => value === params.get('service'));
+  const actions = service ? ACTIONS_OF[service] : ALL_ACTIONS;
+  const action = actions.find((value) => value === params.get('action'));
   const from = midnight(params.get('from'));
   const to = midnight(params.get('to'), 1);
   const filter: AuditFilter = {
-    service,
+    service: service ?? 'all',
     ...(action ? { action } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -46,17 +53,8 @@ export function AdminAuditPage() {
       <PageHeader title={t('admin.audit.title')} body={t('admin.audit.body')} />
       <Panel>
         <div className="@container border-b border-border px-5 py-3">
-          <div
-            className={cn(
-              'grid items-end gap-3 @min-[28rem]:grid-cols-2',
-              hasActions
-                ? '@min-[58rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.8fr)]'
-                : '@min-[48rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.5fr)]',
-            )}
-          >
-            <div
-              className={cn(field, hasActions && '@min-[28rem]:col-span-2 @min-[40rem]:col-span-1')}
-            >
+          <div className="grid items-end gap-3 @min-[28rem]:grid-cols-2 @min-[58rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.8fr)]">
+            <div className={cn(field, '@min-[28rem]:col-span-2 @min-[40rem]:col-span-1')}>
               <Label htmlFor="audit-search">{t('admin.audit.searchLabel')}</Label>
               <SearchBox
                 id="audit-search"
@@ -71,9 +69,10 @@ export function AdminAuditPage() {
               <Label htmlFor="audit-service">{t('admin.audit.log')}</Label>
               <Select
                 id="audit-service"
-                value={service}
+                value={service ?? ''}
                 onValueChange={(value) => setFilter('service', value)}
               >
+                <SelectOption value="">{t('admin.audit.anyLog')}</SelectOption>
                 {SERVICES.map((value) => (
                   <SelectOption key={value} value={value}>
                     {t(`admin.audit.logs.${value}`)}
@@ -81,29 +80,22 @@ export function AdminAuditPage() {
                 ))}
               </Select>
             </div>
-            {hasActions && (
-              <div className={field}>
-                <Label htmlFor="audit-action">{t('admin.audit.columns.action')}</Label>
-                <Select
-                  id="audit-action"
-                  value={action ?? ''}
-                  onValueChange={(value) => setFilter('action', value)}
-                >
-                  <SelectOption value="">{t('admin.audit.anyAction')}</SelectOption>
-                  {ACTIONS.map((value) => (
-                    <SelectOption key={value} value={value}>
-                      {t(`admin.audit.actions.${value}`)}
-                    </SelectOption>
-                  ))}
-                </Select>
-              </div>
-            )}
-            <div
-              className={cn(
-                'grid min-w-0 gap-3 @min-[19rem]:grid-cols-2 @min-[28rem]:col-span-2',
-                hasActions ? '@min-[40rem]:col-span-1' : '@min-[48rem]:col-span-1',
-              )}
-            >
+            <div className={field}>
+              <Label htmlFor="audit-action">{t('admin.audit.columns.action')}</Label>
+              <Select
+                id="audit-action"
+                value={action ?? ''}
+                onValueChange={(value) => setFilter('action', value)}
+              >
+                <SelectOption value="">{t('admin.audit.anyAction')}</SelectOption>
+                {actions.map((value) => (
+                  <SelectOption key={value} value={value}>
+                    {t(`admin.audit.actions.${value}`)}
+                  </SelectOption>
+                ))}
+              </Select>
+            </div>
+            <div className="grid min-w-0 gap-3 @min-[19rem]:grid-cols-2 @min-[28rem]:col-span-2 @min-[40rem]:col-span-1">
               {(['from', 'to'] as const).map((key) => (
                 <div key={key} className={field}>
                   <Label htmlFor={`audit-${key}`}>{t(`admin.audit.${key}`)}</Label>

@@ -22,22 +22,31 @@ export type AdminProvider = Schemas['AdminProvider'];
 /** Null where the owning service did not answer. */
 export type AdminProviders = Record<'travel' | 'automation', AdminProvider[] | null>;
 export type AdminJob = Schemas['AdminJob'];
+export type AdminPayment = Schemas['AdminPayment'];
 export type AuditAction = AuditEntry['action'];
 export type UserStatus = AdminUser['status'];
 type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } }
   ? NonNullable<Q>
   : never;
-export type UserFilter = Pick<Query<'/admin/users'>, 'q' | 'status' | 'limit'>;
+export type UserFilter = Pick<
+  Query<'/admin/users'>,
+  'q' | 'status' | 'role' | 'verified' | 'limit'
+>;
 export type TripFilter = Pick<Query<'/admin/trips'>, 'q' | 'status' | 'member_user_id' | 'limit'>;
 export type EventFilter = Omit<Query<'/admin/events'>, 'limit' | 'cursor'>;
 export type EventService = NonNullable<EventFilter['service']>;
 export type OperationFilter = Omit<Query<'/admin/operations'>, 'limit' | 'cursor'>;
 export type JobFilter = Omit<Query<'/admin/jobs'>, 'limit' | 'cursor'>;
+export type PaymentFilter = Omit<Query<'/admin/payments'>, 'limit' | 'cursor'>;
 export type AuditFilter = Omit<Query<'/admin/audit-logs'>, 'cursor'>;
 
 export interface Page<T> {
   items: T[];
   next_cursor: string | null;
+}
+/** `unavailable`: logs that could not be read when all of them were asked for. */
+export interface AuditPage extends Page<AuditEntry> {
+  unavailable: AuditEntry['service'][];
 }
 /** Every account change needs a reason; lock and unlock also need the version that was shown. */
 export type UserAction = 'lock' | 'unlock' | 'revoke-sessions';
@@ -50,7 +59,7 @@ export interface UserActionInput {
 
 /** Failed work an operator can start again. 409: someone already did, or it has moved on. */
 export type RestartInput = { reason: string } & (
-  { kind: 'event'; id: string; service: EventService } | { kind: 'operation'; id: string }
+  { kind: 'event'; id: string; service: EventService } | { kind: 'operation' | 'job'; id: string }
 );
 
 export interface ProviderChange {
@@ -82,11 +91,16 @@ export interface AdminRepository {
     signal?: AbortSignal,
   ): Promise<Page<AdminOperation>>;
   jobs(filter: JobFilter, cursor?: string, signal?: AbortSignal): Promise<Page<AdminJob>>;
+  payments(
+    filter: PaymentFilter,
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<Page<AdminPayment>>;
   restart(input: RestartInput): Promise<void>;
   providers(signal?: AbortSignal): Promise<AdminProviders>;
   /** 409 when someone changed the setting since it was shown. */
   setProvider(change: ProviderChange): Promise<void>;
-  audit(filter: AuditFilter, cursor?: string, signal?: AbortSignal): Promise<Page<AuditEntry>>;
+  audit(filter: AuditFilter, cursor?: string, signal?: AbortSignal): Promise<AuditPage>;
 }
 
 export function createApiAdminRepository(): AdminRepository {
@@ -150,10 +164,19 @@ export function createApiAdminRepository(): AdminRepository {
     jobs: async (filter, cursor, signal) =>
       (await apiRequest<Page<AdminJob>>('/admin/jobs', { query: { ...filter, cursor }, signal }))
         .data,
+    payments: async (filter, cursor, signal) =>
+      (
+        await apiRequest<Page<AdminPayment>>('/admin/payments', {
+          query: { ...filter, cursor },
+          signal,
+        })
+      ).data,
     restart: async (input) => {
       const id = encodeURIComponent(input.id);
       await apiRequest(
-        input.kind === 'event' ? `/admin/events/${id}/replay` : `/admin/operations/${id}/retry`,
+        input.kind === 'event'
+          ? `/admin/events/${id}/replay`
+          : `/admin/${input.kind === 'job' ? 'jobs' : 'operations'}/${id}/retry`,
         {
           method: 'POST',
           body: {
@@ -179,7 +202,7 @@ export function createApiAdminRepository(): AdminRepository {
     },
     audit: async (filter, cursor, signal) =>
       (
-        await apiRequest<Page<AuditEntry>>('/admin/audit-logs', {
+        await apiRequest<AuditPage>('/admin/audit-logs', {
           query: { ...filter, cursor },
           signal,
         })

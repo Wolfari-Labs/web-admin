@@ -41,6 +41,8 @@ export const WORK_TONE = {
   PENDING: 'info',
   WAITING: 'info',
   PROCESSING: 'info',
+  SKIPPED: 'neutral',
+  SENT: 'success',
 } as const satisfies Record<string, Tone>;
 
 const ACTION_TONE: Partial<Record<AuditAction, Tone>> = {

@@ -8,7 +8,7 @@ type Module = AdminProvider['module'];
 export type Level = 'critical' | 'warning' | 'notice';
 /** A part of the picture that is missing. Never treated as "no problem". */
 export type Part =
-  'health' | EventSource | 'operations' | 'jobs' | 'dead' | 'travel' | 'automation';
+  'health' | EventSource | 'operations' | 'jobs' | 'payments' | 'dead' | 'travel' | 'automation';
 
 export type Issue = { id: string; level: Level } & (
   | { kind: 'down' | 'unchecked'; service: Service }
@@ -16,6 +16,7 @@ export type Issue = { id: string; level: Level } & (
   | { kind: 'late'; source: EventSource; since: string }
   | { kind: 'operations'; count: number }
   | { kind: 'job'; job: Job; count: number }
+  | { kind: 'payments'; count: number }
   | { kind: 'dead'; queue: Queue; count: number }
   | { kind: 'limit'; module: Module; used: number }
   | { kind: 'missing' | 'off'; module: Module }
@@ -81,6 +82,15 @@ export function findIssues(
         const count = health.jobs[job].failed;
         if (count) issues.push({ id: `job-${job}`, level: 'warning', kind: 'job', job, count });
       }
+    if (!health.payments) unread.push('payments');
+    // Nothing in the console closes these, so they are a reminder and not an alarm that stays on.
+    else if (health.payments.unclaimed)
+      issues.push({
+        id: 'payments',
+        level: 'notice',
+        kind: 'payments',
+        count: health.payments.unclaimed,
+      });
     if (QUEUES.some((queue) => health.dead_letters?.[queue] == null)) unread.push('dead');
     for (const queue of QUEUES) {
       const count = health.dead_letters?.[queue];
