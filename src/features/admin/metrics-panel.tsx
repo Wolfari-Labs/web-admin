@@ -8,11 +8,25 @@ export function MetricsPanel({ metrics: m }: { metrics: AdminHealth['metrics'] }
   const format = new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: 2 });
   function row(name: string, value: number | null | undefined, unit = '', meter = false) {
     const n = value != null && Number.isFinite(value) ? value : null;
+    const severity = meter && n !== null && n >= 80 ? (n >= 90 ? 'critical' : 'warning') : null;
+    const fill =
+      severity === 'critical' ? 'bg-danger' : severity === 'warning' ? 'bg-sun' : 'bg-ink';
     return (
       <div className="px-5 py-3">
         <div className="flex items-center justify-between gap-3 text-sm">
           <dt className="text-muted-foreground">{name}</dt>
-          <dd className="font-semibold tabular-nums">
+          <dd className="flex flex-wrap items-center justify-end gap-2 font-semibold tabular-nums">
+            {severity && (
+              <span
+                className={
+                  severity === 'critical'
+                    ? 'rounded-md bg-danger-soft px-2 py-1 text-xs text-danger'
+                    : 'rounded-md bg-warning-soft px-2 py-1 text-xs text-warning'
+                }
+              >
+                {t(`admin.monitoring.${severity}`)}
+              </span>
+            )}
             {n === null
               ? t('admin.monitoring.missing')
               : format.format(unit === ' GiB' ? n / 2 ** 30 : n) + unit}
@@ -21,7 +35,7 @@ export function MetricsPanel({ metrics: m }: { metrics: AdminHealth['metrics'] }
         {meter && n !== null && (
           <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-border">
             <div
-              className="h-full rounded-full bg-current text-ink"
+              className={`h-full rounded-full ${fill}`}
               style={{ width: Math.min(100, Math.max(0, n)) + '%' }}
             />
           </div>

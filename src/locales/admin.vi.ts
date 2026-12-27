@@ -369,7 +369,17 @@ export const adminVi = {
     inUse: 'Đang dùng',
     notInUse: 'Ngừng dùng',
   },
+  userCopy: {
+    email: 'Sao chép email',
+    id: 'Sao chép ID người dùng',
+    emailDone: 'Đã sao chép email.',
+    idDone: 'Đã sao chép ID người dùng.',
+    failed: 'Không thể sao chép.',
+    idTitle: 'ID người dùng',
+  },
   monitoring: {
+    warning: 'Cảnh báo',
+    critical: 'Nguy cấp',
     resources: 'Tài nguyên hệ thống',
     performance: 'Hiệu suất hệ thống',
     disk: 'Ổ đĩa',
@@ -491,6 +501,9 @@ export const adminVi = {
     source: { BANK: 'Chuyển khoản', GATEWAY: 'Cổng thanh toán' },
     amountHidden: 'Xem trong quỹ',
     noReason: 'Không rõ lý do',
+    copyHint: 'Nhấn để sao chép mã giao dịch',
+    copied: 'Đã sao chép mã giao dịch.',
+    copyFailed: 'Không sao chép được mã giao dịch.',
     noReference: 'Không có',
     noFund: 'Không rõ quỹ',
     none: {

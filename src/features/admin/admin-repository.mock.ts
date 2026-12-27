@@ -571,8 +571,8 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
       return {
         metrics: {
           cpu: 34.6,
-          ram: 62.3,
-          disk: 46.8,
+          ram: 82.3,
+          disk: 91.8,
           minio: 14708295680,
           database: { bytes: 2456800000, connections: 26 },
           latency_ms: 128,

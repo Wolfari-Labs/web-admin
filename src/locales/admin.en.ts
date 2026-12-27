@@ -367,7 +367,17 @@ export const adminEn: typeof adminVi = {
     inUse: 'In use',
     notInUse: 'No longer used',
   },
+  userCopy: {
+    email: 'Copy email',
+    id: 'Copy user ID',
+    emailDone: 'Email copied.',
+    idDone: 'User ID copied.',
+    failed: 'Could not copy.',
+    idTitle: 'User ID',
+  },
   monitoring: {
+    warning: 'Warning',
+    critical: 'Critical',
     resources: 'System resources',
     performance: 'System performance',
     disk: 'Disk',
@@ -493,6 +503,9 @@ export const adminEn: typeof adminVi = {
     source: { BANK: 'Bank transfer', GATEWAY: 'Payment gateway' },
     amountHidden: 'See in the fund',
     noReason: 'Unknown reason',
+    copyHint: 'Click to copy transaction reference',
+    copied: 'Transaction reference copied.',
+    copyFailed: 'Could not copy transaction reference.',
     noReference: 'None',
     noFund: 'Fund unknown',
     none: {

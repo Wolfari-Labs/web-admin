@@ -1,3 +1,5 @@
+import { Copy } from 'lucide-react';
+import { toast } from '@/components/ui/toaster';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/input';
@@ -15,6 +17,14 @@ const STATES = ['UNCLAIMED', 'WAITING_HOLDER'] as const satisfies AdminPayment['
 /** Money that arrived and was not credited to a fund. It is settled outside the console. */
 export function AdminPaymentsPage() {
   const { t, i18n } = useTranslation();
+  async function copyReference(reference: string) {
+    try {
+      await navigator.clipboard.writeText(reference);
+      toast({ title: t('admin.payments.copied'), tone: 'success' });
+    } catch {
+      toast({ title: t('admin.payments.copyFailed'), tone: 'error' });
+    }
+  }
   const when = useWhen();
   const codeName = useCodeName();
   const { params, setFilter } = useUrlFilters();
@@ -73,7 +83,20 @@ export function AdminPaymentsPage() {
             {
               label: t('admin.payments.columns.reference'),
               className: 'break-all',
-              render: (payment) => payment.reference ?? t('admin.payments.noReference'),
+              render: ({ reference }) =>
+                reference ? (
+                  <button
+                    type="button"
+                    title={t('admin.payments.copyHint')}
+                    className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-primary underline-offset-4 hover:underline focus-visible:underline"
+                    onClick={() => void copyReference(reference)}
+                  >
+                    <span className="min-w-0 break-all">{reference}</span>
+                    <Copy aria-hidden="true" className="size-3.5 shrink-0" />
+                  </button>
+                ) : (
+                  t('admin.payments.noReference')
+                ),
             },
             {
               label: t('admin.support.holder'),

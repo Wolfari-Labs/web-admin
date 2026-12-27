@@ -61,6 +61,44 @@ describe('admin API repository', () => {
 });
 
 describe('admin console', () => {
+  it('copies both user identifiers in the list and account detail', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'giabao@' })).items;
+    const user = open('/users', admin);
+    for (const page of ['list', 'detail']) {
+      if (page === 'detail')
+        await user.click(screen.getByRole('link', { name: account!.full_name }));
+      for (const [label, value] of [
+        ['Sao chép email', account!.email],
+        ['Sao chép ID người dùng', account!.id],
+      ] as const) {
+        await user.click(await screen.findByRole('button', { name: label + ' ' + value }, LONG));
+        expect(await navigator.clipboard.readText()).toBe(value);
+      }
+    }
+  });
+  it('warns from 80 percent and marks 90 percent critical', async () => {
+    const admin = createMockAdminRepository();
+    const health = await admin.health();
+    vi.spyOn(admin, 'health').mockResolvedValue({
+      ...health,
+      metrics: { ...health.metrics!, cpu: 79.9, ram: 80, disk: 90 },
+    });
+    open('/health', admin);
+    expect((await screen.findByText('CPU', undefined, LONG)).parentElement).not.toHaveTextContent(
+      'Cảnh báo',
+    );
+    expect(screen.getByText('RAM').parentElement).toHaveTextContent('Cảnh báo');
+    expect(screen.getByText('Ổ đĩa').parentElement).toHaveTextContent('Nguy cấp');
+  });
+
+  it('copies the full transaction reference when clicked', async () => {
+    const user = open('/payments', createMockAdminRepository());
+    const code = (await screen.findAllByRole('button', { name: /^FT2635/ }, LONG))[0]!;
+    await user.click(code);
+    expect(await navigator.clipboard.readText()).toBe(code.textContent);
+  });
+
   it('opens the overview from the header title with another page in history', async () => {
     const user = open('/users?status=LOCKED');
     await user.click(await screen.findByRole('link', { name: 'Nhật ký' }, LONG));
