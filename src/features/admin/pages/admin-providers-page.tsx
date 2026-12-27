@@ -1,6 +1,6 @@
+import { CloudSun, MapPin, Route, PlaneTakeoff, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
 import { Badge, Skeleton } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/states';
@@ -114,6 +114,10 @@ function ProviderPanel({
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const id = `provider-${provider.module}`;
   const name = t(`admin.providers.module.${provider.module}.name`);
+  const Icon = { WEATHER: CloudSun, PLACES: MapPin, ROUTE: Route, PRICE: PlaneTakeoff }[
+    provider.module
+  ];
+  const toggleLabel = t(`admin.providers.${provider.enabled ? 'off' : 'on'}.button`);
   const facts = [
     ['source', provider.source ?? t('admin.providers.none')],
     [
@@ -130,19 +134,52 @@ function ProviderPanel({
     ['lastSuccess', provider.last_success_at],
   ] as const;
   return (
-    <Panel aria-labelledby={id} className="@container grid content-between gap-4 p-5">
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={id} className="text-base font-semibold text-ink">
-            {name}
-          </h2>
-          <ProviderState provider={provider} />
-        </div>
-        <dl className="grid gap-1.5 text-sm">
+    <Panel aria-labelledby={id} className="@container flex min-w-0 flex-col">
+      <div
+        data-enabled={provider.enabled}
+        className="section-heading flex items-center gap-3 border-b px-4 py-3"
+      >
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <h2 id={id} className="min-w-0 flex-1 text-base font-semibold">
+          {name}
+        </h2>
+        <button
+          type="button"
+          aria-label={toggleLabel + ': ' + name}
+          title={toggleLabel}
+          aria-pressed={provider.enabled}
+          onClick={() => onChange(provider.enabled ? 'off' : 'on')}
+          className="group inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <span className="flex h-6 w-11 items-center rounded-full bg-slate-500 p-1 group-aria-pressed:bg-emerald-700">
+            <span className="size-4 rounded-full bg-white shadow-sm transition-transform group-aria-pressed:translate-x-5 motion-reduce:transition-none" />
+          </span>
+        </button>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 px-4 py-4">
+        <dl className="grid gap-2 text-sm">
           {facts.map(([key, value]) => (
             <div key={key} className="flex flex-wrap justify-between gap-x-3">
               <dt className="text-muted-foreground">{t(`admin.providers.facts.${key}`)}</dt>
-              <dd className="font-semibold tabular-nums">{value}</dd>
+              <dd className="flex min-w-0 flex-wrap items-center justify-end gap-2 font-semibold tabular-nums">
+                {key === 'source' &&
+                  provider.enabled &&
+                  (!provider.configured || provider.source?.startsWith('MOCK')) && (
+                    <ProviderState provider={provider} />
+                  )}
+                <span className="wrap-anywhere">{value}</span>
+                {key === 'calls' && provider.max_daily_limit !== null && (
+                  <button
+                    type="button"
+                    className="inline-grid size-7 cursor-pointer place-items-center rounded-md text-primary hover:bg-primary-soft focus-visible:outline-2"
+                    aria-label={t('admin.providers.limit.open') + ': ' + name}
+                    title={t('admin.providers.limit.open')}
+                    onClick={() => onChange('limit')}
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                  </button>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -157,7 +194,7 @@ function ProviderPanel({
             }).format(provider.daily_limit ? provider.calls_today / provider.daily_limit : 0)}
           />
         )}
-        <dl className="grid gap-x-4 gap-y-2 border-t border-border pt-3 text-sm @min-[22rem]:grid-cols-2">
+        <dl className="mt-auto grid gap-x-4 gap-y-2 border-t border-border pt-3 text-sm @min-[22rem]:grid-cols-2">
           {timestamps.map(([key, timestamp]) => (
             <div key={key} className="grid gap-0.5">
               <dt className="text-muted-foreground">{t(`admin.providers.facts.${key}`)}</dt>
@@ -173,26 +210,6 @@ function ProviderPanel({
             </div>
           ))}
         </dl>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label={`${t(`admin.providers.${provider.enabled ? 'off' : 'on'}.button`)}: ${name}`}
-          onClick={() => onChange(provider.enabled ? 'off' : 'on')}
-        >
-          {t(`admin.providers.${provider.enabled ? 'off' : 'on'}.button`)}
-        </Button>
-        {provider.max_daily_limit !== null && (
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`${t('admin.providers.limit.open')}: ${name}`}
-            onClick={() => onChange('limit')}
-          >
-            {t('admin.providers.limit.open')}
-          </Button>
-        )}
       </div>
     </Panel>
   );
@@ -213,7 +230,7 @@ export function AdminProvidersPage() {
       ) : !providers.data ? (
         <ErrorState error={providers.error} onRetry={() => void providers.refetch()} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="provider-panels grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,max(25rem,45%)),1fr))] gap-4">
           {SERVICES.map((service) =>
             providers.data[service] === null ? (
               <Panel key={service} className="p-4 text-sm font-semibold text-danger">

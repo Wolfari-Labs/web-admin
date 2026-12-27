@@ -1,3 +1,4 @@
+import { SessionPanel } from '../session-panel';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -99,6 +100,7 @@ export function AdminUserPage() {
                 ]}
               />
             </Panel>
+            {actionable && <SessionPanel key={user.id} user={user} />}
             <Panel aria-labelledby="admin-user-history">
               <h2
                 id="admin-user-history"

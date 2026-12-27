@@ -4,6 +4,7 @@ import type { components, paths } from '@/lib/api/generated/admin';
 type Schemas = components['schemas'];
 export type AdminUser = Schemas['AdminUser'];
 export type AdminUserDetail = Schemas['AdminUserDetail'];
+export type LoginSession = NonNullable<AdminUserDetail['sessions']>[number];
 export type AdminOverview = Schemas['Overview'];
 export type AuditEntry = Schemas['AuditEntry'];
 export type AdminTrip = Schemas['AdminTrip'];
@@ -43,6 +44,7 @@ export type UserAction = 'lock' | 'unlock' | 'revoke-sessions';
 export interface UserActionInput {
   user: Pick<AdminUser, 'id' | 'version'>;
   action: UserAction;
+  sessionId?: string;
   reason: string;
 }
 
@@ -97,15 +99,19 @@ export function createApiAdminRepository(): AdminRepository {
     user: async (id, signal) =>
       (await apiRequest<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`, { signal }))
         .data,
-    act: async ({ user, action, reason }) =>
+    act: async ({ user, action, reason, sessionId }) =>
       (
-        await apiRequest<AdminUserDetail>(`/admin/users/${encodeURIComponent(user.id)}/${action}`, {
-          method: 'POST',
-          body: {
-            reason,
-            ...(action === 'revoke-sessions' ? {} : { expected_version: user.version }),
+        await apiRequest<AdminUserDetail>(
+          `/admin/users/${encodeURIComponent(user.id)}/${sessionId !== undefined ? 'revoke-session' : action}`,
+          {
+            method: 'POST',
+            body: {
+              reason,
+              session_id: sessionId,
+              ...(action === 'revoke-sessions' ? {} : { expected_version: user.version }),
+            },
           },
-        })
+        )
       ).data,
     impact: async (userId, signal) =>
       (

@@ -145,6 +145,23 @@ describe('admin console', () => {
     expect(dialog).not.toBeInTheDocument();
   });
 
+  it('revokes just the selected device and preserves the other session', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'giabao@' })).items;
+    const user = open('/users/' + account!.id, admin);
+    const buttons = await screen.findAllByRole('button', { name: 'Thu hồi phiên' }, LONG);
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[0]!);
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByRole('textbox'), REASON);
+    await user.click(dialog.getByRole('button', { name: 'Thu hồi phiên' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Thu hồi phiên' })).toHaveLength(1),
+    );
+    expect(screen.getByText('Safari / iOS')).toBeVisible();
+    expect((await admin.user(account!.id)).active_sessions).toBe(1);
+  });
+
   it('AD-06 offers no action on an administrator; other failures keep the typed reason', async () => {
     const admin = createMockAdminRepository();
     const [operator] = (await admin.users({ q: 'ops@' })).items;
@@ -222,6 +239,19 @@ describe('admin console', () => {
     await user.click(await screen.findByRole('link', { name: 'Huế – Hội An' }, LONG));
     expect(await screen.findByText('Chưa có quỹ', undefined, LONG)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Xem quỹ' })).not.toBeInTheDocument();
+  });
+
+  it('shows missing storage as unavailable and preserves zero errors', async () => {
+    const admin = createMockAdminRepository();
+    const health = await admin.health();
+    vi.spyOn(admin, 'health').mockResolvedValue({
+      ...health,
+      metrics: { ...health.metrics!, minio: null, error_rate: 0 },
+    });
+    open('/health', admin);
+    expect(await screen.findByText('MinIO', undefined, LONG)).toBeVisible();
+    expect(screen.getByText('MinIO').parentElement).toHaveTextContent('Chưa có dữ liệu');
+    expect(screen.getByText('Tỷ lệ lỗi HTTP 5xx').parentElement).toHaveTextContent('0%');
   });
 
   it('AD-13 leads from a failure count to a replay with a reason, and logs it once', async () => {

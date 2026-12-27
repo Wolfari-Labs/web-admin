@@ -293,6 +293,14 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
     if (second) write('USER_UNLOCKED', second, 'Đã xác minh lại chủ tài khoản.', ago(9));
     if (third) write('USER_SESSIONS_REVOKED', third, 'Có đăng nhập lạ từ thiết bị mới.', ago(2));
   }
+  users = users.map((user) => ({
+    ...user,
+    sessions: Array.from({ length: user.active_sessions }, (_, i) => ({
+      id: user.id + '-' + i,
+      device: ['Chrome / Windows', 'Safari / iOS', 'Mobile / Android'][i] ?? null,
+      login_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(),
+    })),
+  }));
   const find = (id: string) =>
     users.find((user) => user.id === id) ?? fail(404, 'RESOURCE_NOT_FOUND');
 
@@ -337,12 +345,16 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
     async user(id) {
       return structuredClone(find(id));
     },
-    async act({ user, action, reason }) {
+    async act({ user, action, reason, sessionId }) {
       const current = find(user.id);
       if ([...reason.trim()].length < 10) return fail(400, 'VALIDATION_FAILED');
       if (current.system_role === 'ADMIN')
         return fail(403, 'PERMISSION_DENIED', { reason: 'TARGET_IS_ADMIN' });
-      let next: AdminUserDetail = { ...current, active_sessions: 0 };
+      const sessions =
+        sessionId === undefined ? [] : (current.sessions?.filter((s) => s.id !== sessionId) ?? []);
+      if (sessionId !== undefined && sessions.length === current.active_sessions)
+        return fail(404, 'RESOURCE_NOT_FOUND');
+      let next: AdminUserDetail = { ...current, sessions, active_sessions: sessions.length };
       if (action !== 'revoke-sessions') {
         if (current.version !== user.version) return fail(409, 'VERSION_CONFLICT');
         if (current.status !== (action === 'lock' ? 'ACTIVE' : 'LOCKED'))
@@ -478,6 +490,16 @@ export function createMockAdminRepository(extraUsers = 24, recent = 0): AdminRep
         failed: jobs.filter((job) => job.kind === kind && job.state === 'FAILED').length,
       });
       return {
+        metrics: {
+          cpu: 34.6,
+          ram: 62.3,
+          disk: 46.8,
+          minio: 14708295680,
+          database: { bytes: 2456800000, connections: 26 },
+          latency_ms: 128,
+          error_rate: 0.4,
+          queued: 17,
+        },
         checked_at: new Date().toISOString(),
         services: (await this.overview()).services,
         events: { identity: queue('identity'), trip: queue('trip'), finance: queue('finance') },

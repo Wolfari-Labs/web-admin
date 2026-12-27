@@ -12,7 +12,7 @@ export function Card({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-none font-semibold whitespace-nowrap before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
+  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-none font-semibold whitespace-nowrap',
   {
     variants: {
       tone: {
@@ -24,7 +24,7 @@ export const badgeVariants = cva(
         warning: 'bg-warning-soft text-warning',
         danger: 'bg-danger-soft text-danger',
         info: 'bg-info-soft text-info',
-        special: 'bg-special-soft text-special before:hidden',
+        special: 'bg-special-soft text-special',
       },
     },
     defaultVariants: { tone: 'neutral' },
