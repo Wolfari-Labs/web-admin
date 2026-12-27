@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { Dialog as DialogPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +45,8 @@ const GROUPS = [
   },
 ] as const;
 const COLLAPSED_KEY = 'wolfari.admin.collapsed';
+const DESKTOP_MEDIA_QUERY = '(min-width: 64rem)';
+const CONTENT_CONTAINER = 'mx-auto w-full max-w-[1320px] px-4 sm:px-6';
 
 function savedCollapsed() {
   try {
@@ -150,11 +152,11 @@ export function AdminLayout() {
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(savedCollapsed);
   const [drawer, setDrawer] = useState(false);
-  const section =
-    GROUPS.flatMap((group) => [...group.items]).find(
-      (item) => item.id !== 'overview' && pathname.startsWith(item.to),
-    )?.id ?? (pathname === '/' ? 'overview' : undefined);
-  const sectionName = section && t(`admin.nav_items.${section}`);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const section = GROUPS.flatMap((group) => [...group.items]).find(
+    ({ to }) => pathname === to || (to !== '/' && pathname.startsWith(`${to}/`)),
+  );
+  const sectionName = section && t(`admin.nav_items.${section.id}`);
 
   useEffect(() => {
     const previous = document.title;
@@ -163,6 +165,18 @@ export function AdminLayout() {
       document.title = previous;
     };
   }, [sectionName, t]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia?.(DESKTOP_MEDIA_QUERY);
+    if (!desktop) return;
+
+    function closeDrawerOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setDrawer(false);
+    }
+
+    desktop.addEventListener('change', closeDrawerOnDesktop);
+    return () => desktop.removeEventListener('change', closeDrawerOnDesktop);
+  }, []);
 
   function toggle() {
     setCollapsed(!collapsed);
@@ -195,6 +209,7 @@ export function AdminLayout() {
             <AdminNav collapsed={collapsed} />
           </div>
           <button
+            ref={sidebarToggle}
             type="button"
             onClick={toggle}
             aria-expanded={!collapsed}
@@ -209,61 +224,74 @@ export function AdminLayout() {
           </button>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6 lg:pl-8">
-            <DialogPrimitive.Root open={drawer} onOpenChange={setDrawer}>
-              <DialogPrimitive.Trigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="lg:hidden"
-                  aria-label={t('admin.openMenu')}
-                >
-                  <Menu aria-hidden="true" />
-                </Button>
-              </DialogPrimitive.Trigger>
-              <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 lg:hidden" />
-                <DialogPrimitive.Content
-                  data-theme="dark"
-                  aria-describedby={undefined}
-                  onClick={(event) => {
-                    if ((event.target as Element).closest('a')) setDrawer(false);
-                  }}
-                  className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 overflow-y-auto bg-bar px-3 py-4 text-foreground shadow-pop lg:hidden"
-                >
-                  <div className="flex items-center justify-between pl-3">
-                    <DialogPrimitive.Title className="font-semibold text-white">
-                      {t('admin.title')}
-                    </DialogPrimitive.Title>
-                    <DialogPrimitive.Close asChild>
-                      <Button variant="ghost" size="icon" aria-label={t('common.close')}>
-                        <X aria-hidden="true" />
-                      </Button>
-                    </DialogPrimitive.Close>
-                  </div>
-                  <AdminNav />
-                </DialogPrimitive.Content>
-              </DialogPrimitive.Portal>
-            </DialogPrimitive.Root>
-            <span className="min-w-0 truncate text-sm">
-              <span className="hidden text-muted-foreground sm:inline">
-                {t('admin.title')}
-                {sectionName && ' / '}
+          <header className="sticky top-0 z-40 h-14 border-b border-border bg-surface">
+            <div className={cn(CONTENT_CONTAINER, 'flex h-full items-center gap-2')}>
+              <DialogPrimitive.Root open={drawer} onOpenChange={setDrawer}>
+                <DialogPrimitive.Trigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="lg:hidden"
+                    aria-label={t('admin.openMenu')}
+                  >
+                    <Menu aria-hidden="true" />
+                  </Button>
+                </DialogPrimitive.Trigger>
+                <DialogPrimitive.Portal>
+                  <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 lg:hidden" />
+                  <DialogPrimitive.Content
+                    data-theme="dark"
+                    aria-describedby={undefined}
+                    onCloseAutoFocus={(event) => {
+                      if (window.matchMedia?.(DESKTOP_MEDIA_QUERY).matches) {
+                        event.preventDefault();
+                        sidebarToggle.current?.focus({ preventScroll: true });
+                      }
+                    }}
+                    onClick={(event) => {
+                      if ((event.target as Element).closest('a')) setDrawer(false);
+                    }}
+                    className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-6 overflow-y-auto bg-bar px-3 py-4 text-foreground shadow-pop lg:hidden"
+                  >
+                    <div className="flex items-center justify-between pl-3">
+                      <DialogPrimitive.Title className="font-semibold text-white">
+                        {t('admin.title')}
+                      </DialogPrimitive.Title>
+                      <DialogPrimitive.Close asChild>
+                        <Button variant="ghost" size="icon" aria-label={t('common.close')}>
+                          <X aria-hidden="true" />
+                        </Button>
+                      </DialogPrimitive.Close>
+                    </div>
+                    <AdminNav />
+                  </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+              </DialogPrimitive.Root>
+              <span className="min-w-0 truncate text-sm">
+                <span className="hidden text-muted-foreground sm:inline">
+                  <Link
+                    to="/"
+                    className="rounded-sm underline decoration-border underline-offset-4 hover:text-primary hover:decoration-current focus-visible:text-primary focus-visible:decoration-current"
+                  >
+                    {t('admin.title')}
+                  </Link>
+                  {sectionName && ' / '}
+                </span>
+                <span className="font-semibold">{sectionName}</span>
               </span>
-              <span className="font-semibold">{sectionName}</span>
-            </span>
-            <div className="ml-auto flex items-center gap-1">
-              <span className="hidden sm:contents">
-                <LanguageSwitcher />
-                <ThemeToggle />
-              </span>
-              <AccountMenu />
+              <div className="ml-auto flex items-center gap-1">
+                <span className="hidden sm:contents">
+                  <LanguageSwitcher />
+                  <ThemeToggle />
+                </span>
+                <AccountMenu />
+              </div>
             </div>
           </header>
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 outline-none sm:px-6"
+            className={cn(CONTENT_CONTAINER, 'flex-1 py-6 outline-none')}
           >
             <Outlet />
           </main>

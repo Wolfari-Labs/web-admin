@@ -124,13 +124,13 @@ function ProviderPanel({
           ? number.format(provider.calls_today)
           : `${number.format(provider.calls_today)} / ${number.format(provider.daily_limit)}`,
     ],
-    [
-      'lastSuccess',
-      provider.last_success_at ? when(provider.last_success_at) : t('admin.providers.never'),
-    ],
+  ] as const;
+  const timestamps = [
+    ['lastCall', provider.last_call_at],
+    ['lastSuccess', provider.last_success_at],
   ] as const;
   return (
-    <Panel aria-labelledby={id} className="grid content-between gap-4 p-5">
+    <Panel aria-labelledby={id} className="@container grid content-between gap-4 p-5">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={id} className="text-base font-semibold text-ink">
@@ -157,6 +157,22 @@ function ProviderPanel({
             }).format(provider.daily_limit ? provider.calls_today / provider.daily_limit : 0)}
           />
         )}
+        <dl className="grid gap-x-4 gap-y-2 border-t border-border pt-3 text-sm @min-[22rem]:grid-cols-2">
+          {timestamps.map(([key, timestamp]) => (
+            <div key={key} className="grid gap-0.5">
+              <dt className="text-muted-foreground">{t(`admin.providers.facts.${key}`)}</dt>
+              <dd>
+                {timestamp ? (
+                  <time dateTime={timestamp} className="font-semibold tabular-nums">
+                    {when(timestamp)}
+                  </time>
+                ) : (
+                  <span className="text-muted-foreground">{t('admin.providers.never')}</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button

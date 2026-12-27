@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Select, SelectOption } from '@/components/ui/select';
 import type { TripFilter, TripStatus } from '../admin-repository';
-import { cell, PagedTable, PageHeader, Panel, SearchBox, Select, TripBadge } from '../components';
+import { PagedTable, PageHeader, Panel, SearchBox, TripBadge } from '../components';
 import { useAdminTrips } from '../queries';
 import { useUrlFilters } from '../use-url-filters';
 import { useWhen } from '../use-when';
@@ -30,13 +31,14 @@ export function AdminTripsPage() {
           <Select
             aria-label={t('admin.trips.filter')}
             value={status ?? ''}
-            onChange={(event) => setFilter('status', event.target.value)}
+            onValueChange={(value) => setFilter('status', value)}
+            className="sm:w-48"
           >
-            <option value="">{t('admin.users.anyStatus')}</option>
+            <SelectOption value="">{t('admin.users.anyStatus')}</SelectOption>
             {STATUSES.map((value) => (
-              <option key={value} value={value}>
+              <SelectOption key={value} value={value}>
                 {t(`admin.trips.status.${value}`)}
-              </option>
+              </SelectOption>
             ))}
           </Select>
           {member && (
@@ -53,32 +55,32 @@ export function AdminTripsPage() {
         <PagedTable
           label={t('admin.trips.title')}
           columns={[
-            t('admin.trips.columns.name'),
-            t('admin.users.columns.status'),
-            t('admin.trips.owner'),
-            t('admin.trips.members'),
-            t('admin.trips.created'),
-          ]}
-          query={trips}
-          empty={t('admin.trips.none')}
-          row={(trip) => (
-            <tr key={trip.id} className="hover:bg-surface-muted/60">
-              <td className={cell}>
-                <Link
-                  to={`/trips/${trip.id}`}
-                  className="font-semibold text-ink underline-offset-4 hover:underline"
-                >
-                  {trip.name}
-                </Link>
-                <span className="block text-muted-foreground tabular-nums">
-                  {when(trip.start_at, false)} – {when(trip.end_at, false)}
-                </span>
-              </td>
-              <td className={cell}>
-                <TripBadge status={trip.status} />
-              </td>
-              <td className={cell}>
-                {trip.owner_user_id ? (
+            {
+              label: t('admin.trips.columns.name'),
+              mobile: 'primary',
+              render: (trip) => (
+                <>
+                  <Link
+                    to={`/trips/${trip.id}`}
+                    className="font-semibold text-ink underline-offset-4 hover:underline"
+                  >
+                    {trip.name}
+                  </Link>
+                  <span className="block text-muted-foreground tabular-nums">
+                    {when(trip.start_at, false)} – {when(trip.end_at, false)}
+                  </span>
+                </>
+              ),
+            },
+            {
+              label: t('admin.users.columns.status'),
+              mobile: 'status',
+              render: (trip) => <TripBadge status={trip.status} />,
+            },
+            {
+              label: t('admin.trips.owner'),
+              render: (trip) =>
+                trip.owner_user_id ? (
                   <Link
                     to={`/users/${trip.owner_user_id}`}
                     className="underline-offset-4 hover:underline"
@@ -87,14 +89,22 @@ export function AdminTripsPage() {
                   </Link>
                 ) : (
                   t('admin.trips.noOwner')
-                )}
-              </td>
-              <td className={`${cell} tabular-nums`}>{trip.member_count}</td>
-              <td className={`${cell} whitespace-nowrap tabular-nums`}>
-                {when(trip.created_at, false)}
-              </td>
-            </tr>
-          )}
+                ),
+            },
+            {
+              label: t('admin.trips.members'),
+              className: 'tabular-nums',
+              render: (trip) => trip.member_count,
+            },
+            {
+              label: t('admin.trips.created'),
+              className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
+              render: (trip) => when(trip.created_at, false),
+            },
+          ]}
+          query={trips}
+          empty={t('admin.trips.none')}
+          rowKey={(trip) => trip.id}
         />
       </Panel>
     </>

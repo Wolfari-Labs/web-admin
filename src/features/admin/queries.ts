@@ -6,6 +6,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useRepositories } from '@/app/repositories';
+import { foldText } from '@/lib/format';
+import { searchAuditPage } from './audit-search';
 import { countPerDay } from './growth';
 import type {
   AdminRepository,
@@ -44,7 +46,7 @@ export const adminKeys = {
   operations: (filter: OperationFilter) => [...all, 'operations', filter] as const,
   jobs: (filter: JobFilter) => [...all, 'jobs', filter] as const,
   recentActions: () => [...all, 'audit', 'recent'] as const,
-  audit: (filter: AuditFilter) => [...all, 'audit', filter] as const,
+  audit: (filter: AuditFilter, search: string) => [...all, 'audit', filter, search] as const,
 };
 const paging = {
   initialPageParam: undefined as string | undefined,
@@ -196,11 +198,15 @@ export function useProviderChange() {
   });
 }
 
-export function useAdminAudit(filter: AuditFilter) {
+export function useAdminAudit(filter: AuditFilter, search: string) {
   const admin = useAdminRepository();
+  const term = foldText(search);
   return useInfiniteQuery({
-    queryKey: adminKeys.audit(filter),
-    queryFn: ({ pageParam, signal }) => admin.audit(filter, pageParam, signal),
+    queryKey: adminKeys.audit(filter, term),
+    queryFn: ({ pageParam, signal }) =>
+      term
+        ? searchAuditPage(admin, filter, term, pageParam, signal)
+        : admin.audit(filter, pageParam, signal),
     ...paging,
   });
 }

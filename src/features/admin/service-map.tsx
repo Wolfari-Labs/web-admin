@@ -1,5 +1,14 @@
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BellRing, CloudSun, KeyRound, MapIcon, Wallet, type LucideIcon } from 'lucide-react';
+import {
+  BellRing,
+  ChevronDown,
+  CloudSun,
+  KeyRound,
+  MapIcon,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { WolfMark } from '@/components/brand/logo';
 import { cn } from '@/lib/utils';
 import type { AdminOverview } from './admin-repository';
@@ -30,19 +39,38 @@ const TEXT: Record<State, string> = {
 
 /**
  * The five services as stops on Wolfari's route map. The route to one that is down is broken.
- * On phones the same stops are a plain list.
+ * With less space, operators can expand the same stops as a list.
  */
 export function ServiceMap({ services }: { services: AdminOverview['services'] }) {
   const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const mapId = useId();
+  const up = STOPS.filter(({ id }) => services[id] === 'up').length;
   return (
     <section
       aria-label={t('admin.overview.services')}
-      className="relative mx-auto w-full max-w-160 sm:h-[350px]"
+      className="relative mx-auto w-full min-w-0 @4xl:h-[350px] @4xl:max-w-160"
     >
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={mapId}
+        onClick={() => setExpanded((wasExpanded) => !wasExpanded)}
+        className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-surface-muted/40 px-3 py-2 text-left text-sm hover:bg-surface-muted/60 @4xl:hidden"
+      >
+        <span className="font-semibold text-ink">{t('admin.overview.services')}</span>
+        <span className="ml-auto flex items-center gap-2 text-muted-foreground tabular-nums">
+          {t('admin.overview.serviceSummary', { up, total: STOPS.length })}
+          <ChevronDown
+            className={cn('size-4 shrink-0', expanded && 'rotate-180')}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
       <svg
         aria-hidden="true"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="absolute inset-0 hidden size-full sm:block"
+        className="absolute inset-0 hidden size-full @4xl:block"
         preserveAspectRatio="none"
         fill="none"
       >
@@ -71,24 +99,30 @@ export function ServiceMap({ services }: { services: AdminOverview['services'] }
       </svg>
       <span
         aria-hidden="true"
-        className="absolute hidden size-20 -translate-1/2 place-items-center rounded-full bg-white ring-1 ring-input outline-10 outline-primary-soft sm:grid"
+        className="absolute hidden size-20 -translate-1/2 place-items-center rounded-full bg-white ring-1 ring-input outline-10 outline-primary-soft @4xl:grid"
         style={{ left: `${(HUB.x / WIDTH) * 100}%`, top: HUB.y }}
       >
         <WolfMark className="size-16" />
       </span>
-      <ul className="grid gap-3 sm:contents">
+      <ul
+        id={mapId}
+        className={cn('mt-3 gap-3 @4xl:mt-0 @4xl:block', expanded ? 'grid' : 'hidden')}
+      >
         {STOPS.map(({ id, icon: Icon, x, y }) => {
           const state = services[id];
           return (
             <li
               key={id}
-              className="flex items-center gap-3 text-sm sm:absolute sm:w-44 sm:-translate-x-1/2 sm:-translate-y-6 sm:flex-col sm:gap-1.5 sm:text-center"
+              className="flex items-center gap-3 text-sm @4xl:absolute @4xl:w-44 @4xl:-translate-x-1/2 @4xl:-translate-y-6 @4xl:flex-col @4xl:gap-1.5 @4xl:text-center"
               style={{ left: `${(x / WIDTH) * 100}%`, top: y }}
             >
               <span
-                className={cn('grid size-12 shrink-0 place-items-center rounded-full', NODE[state])}
+                className={cn(
+                  'grid size-9 shrink-0 place-items-center rounded-full @4xl:size-12',
+                  NODE[state],
+                )}
               >
-                <Icon className="size-5.5" aria-hidden="true" />
+                <Icon className="size-4.5 @4xl:size-5.5" aria-hidden="true" />
               </span>
               <span className="min-w-0">
                 <span className="block leading-snug font-medium text-balance text-ink">

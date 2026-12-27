@@ -6,11 +6,13 @@ export function useUrlFilters() {
   const [params, setParams] = useSearchParams();
   const q = (params.get('q') ?? '').slice(0, 100);
   const [text, setText] = useState(q);
-  // Back and forward change the URL from outside the box.
+  const [submitted, setSubmitted] = useState<string>();
+  // Only external URL changes should replace a newer draft in the box.
   const [seen, setSeen] = useState(q);
   if (seen !== q) {
     setSeen(q);
-    if (text.trim() !== q) setText(q);
+    if (submitted !== q && text.trim() !== q) setText(q);
+    setSubmitted(undefined);
   }
   const setFilter = (key: string, value: string) =>
     setParams(
@@ -24,10 +26,19 @@ export function useUrlFilters() {
     );
   useEffect(() => {
     if (text.trim() === q) return;
-    const timer = setTimeout(() => setFilter('q', text.trim()), 300);
+    const timer = setTimeout(() => {
+      const search = text.trim();
+      setSubmitted(search);
+      setFilter('q', search);
+    }, 300);
     return () => clearTimeout(timer);
     // Only typing starts the delay.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
-  return { params, q, text, setText, setFilter, clear: () => setParams({}, { replace: true }) };
+  const clear = () => {
+    setText('');
+    setSubmitted(undefined);
+    setParams({}, { replace: true });
+  };
+  return { params, q, text, setText, setFilter, clear };
 }

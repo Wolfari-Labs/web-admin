@@ -53,6 +53,15 @@ const ACTION_TONE: Partial<Record<AuditAction, Tone>> = {
 /** Everything that only looks or runs again is blue. */
 export const actionTone = (action: AuditAction): Tone => ACTION_TONE[action] ?? 'info';
 
+export const TONE_TEXT: Record<Tone, string> = {
+  success: 'text-success',
+  danger: 'text-danger',
+  warning: 'text-warning',
+  info: 'text-info',
+  special: 'text-special',
+  neutral: 'text-muted-foreground',
+};
+
 export const DOT: Record<Tone, string> = {
   success: 'bg-success',
   danger: 'bg-danger',

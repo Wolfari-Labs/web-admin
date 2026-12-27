@@ -51,6 +51,26 @@ describe('admin API repository', () => {
 });
 
 describe('admin console', () => {
+  it('opens the overview from the header title with another page in history', async () => {
+    const user = open('/users?status=LOCKED');
+    await user.click(await screen.findByRole('link', { name: 'Nhật ký' }, LONG));
+    await screen.findByRole('heading', { name: 'Nhật ký' }, LONG);
+    await user.click(screen.getByRole('link', { name: 'Quản trị hệ thống' }));
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Tổng quan'), LONG);
+    expect(window.location.pathname + window.location.search).toBe('/');
+  });
+
+  it('links the header title to the overview from a directly opened user detail', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'ngoclan' })).items;
+    const user = open(`/users/${account!.id}`, admin);
+    const overviewLink = await screen.findByRole('link', { name: 'Quản trị hệ thống' }, LONG);
+    expect(overviewLink).toHaveAttribute('href', '/');
+    await user.click(overviewLink);
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Tổng quan'), LONG);
+    expect(window.location.pathname).toBe('/');
+  });
+
   it('AD-02 shows an ordinary account nothing and asks the server for nothing', async () => {
     const admin = createMockAdminRepository();
     const users = vi.spyOn(admin, 'users');
@@ -180,10 +200,8 @@ describe('admin console', () => {
     expect(screen.queryByText('VCB ••••4556')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Nhật ký' }));
-    await user.selectOptions(
-      await screen.findByLabelText('Loại nhật ký', undefined, LONG),
-      'finance',
-    );
+    await user.click(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG));
+    await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText(REASON)).toBeVisible();
     expect(screen.queryByLabelText('Thao tác')).not.toBeInTheDocument();
   });
@@ -224,10 +242,8 @@ describe('admin console', () => {
       expect.objectContaining({ kind: 'event', service: 'finance', reason: REASON }),
     );
     await user.click(screen.getByRole('link', { name: 'Nhật ký' }));
-    await user.selectOptions(
-      await screen.findByLabelText('Loại nhật ký', undefined, LONG),
-      'finance',
-    );
+    await user.click(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG));
+    await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText('Phát lại sự kiện')).toBeVisible();
     expect(screen.getByText('ContributionConfirmed')).toBeVisible();
   });
@@ -246,6 +262,37 @@ describe('admin console', () => {
     expect(await screen.findByText('Không có việc nào ở trạng thái này.')).toBeVisible();
   });
 
+  it('shows the automatic schedule for pending events and keeps manual replay for failures', async () => {
+    const admin = createMockAdminRepository();
+    const [event] = (await admin.events({ service: 'trip', status: 'FAILED' })).items;
+    const events = admin.events.bind(admin);
+    vi.spyOn(admin, 'events').mockImplementation((filter, cursor, signal) =>
+      filter.status === 'PENDING'
+        ? Promise.resolve({
+            items: [
+              {
+                ...event!,
+                status: 'PENDING',
+                next_attempt_at: '2026-01-08T20:05:00.000Z',
+              },
+            ],
+            next_cursor: null,
+          })
+        : events(filter, cursor, signal),
+    );
+
+    const user = open('/work?view=events&service=trip&state=PENDING', admin);
+    expect(
+      await screen.findByText('Tự thử lại lúc 03:05 09/01/2026', undefined, LONG),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Phát lại' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+    await user.click(await screen.findByRole('option', { name: 'Bị lỗi' }));
+    expect(await screen.findByText('Cần xử lý thủ công', undefined, LONG)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Phát lại' })).toBeVisible();
+  });
+
   it('marks the open page in the menu, and opens failed work where something failed', async () => {
     const user = open('/trips', createMockAdminRepository());
     const menu = await screen.findByRole('navigation', { name: 'Mục quản trị' }, LONG);
@@ -259,7 +306,7 @@ describe('admin console', () => {
     await user.click(work);
     // Identity has no failed event in the sample data, Trip has one.
     expect(await screen.findByRole('button', { name: 'Phát lại' }, LONG)).toBeVisible();
-    expect(screen.getByLabelText('Dịch vụ')).toHaveValue('trip');
+    expect(screen.getByRole('combobox', { name: 'Dịch vụ' })).toHaveTextContent(/^Trip\b/);
     expect(work).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: 'Thu gọn menu' }));
@@ -434,9 +481,59 @@ describe('admin console', () => {
     const user = open('/audit', admin);
     expect(await screen.findByText(hostile, undefined, LONG)).toBeVisible();
     expect(document.querySelector('img[src="x"]')).toBeNull();
-    await user.selectOptions(screen.getByLabelText('Thao tác'), 'USER_LOCKED');
+    await user.click(screen.getByRole('combobox', { name: 'Thao tác' }));
+    await user.click(await screen.findByRole('option', { name: 'Khoá tài khoản' }));
     await waitFor(() => expect(screen.queryByText(hostile)).not.toBeInTheDocument());
     expect(window.location.search).toBe('?action=USER_LOCKED');
     expect(screen.getByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();
+  });
+
+  it('searches older audit entries by actor or target with the same field', async () => {
+    const admin = createMockAdminRepository();
+    const [target] = (await admin.users({ q: 'ngoclan' })).items;
+    await admin.act({ user: target!, action: 'revoke-sessions', reason: REASON });
+    const [entry] = (await admin.audit({ target_id: target!.id })).items;
+    const acting = {
+      ...entry!,
+      id: `${entry!.id}-acting`,
+      actor: { type: 'USER' as const, id: target!.id, name: target!.full_name },
+      target: { type: 'USER', id: 'other-id', name: 'Tài khoản khác' },
+      reason: 'Người dùng thực hiện thao tác này',
+      correlation_id: null,
+    };
+    const other = {
+      ...acting,
+      id: `${entry!.id}-other`,
+      actor: entry!.actor,
+      reason: 'Dòng không khớp',
+    };
+    const read = admin.audit.bind(admin);
+    vi.spyOn(admin, 'audit').mockImplementation((filter, cursor, signal) => {
+      if (filter.limit !== 100) return read(filter, cursor, signal);
+      return Promise.resolve(
+        cursor === 'older'
+          ? { items: [entry!, acting], next_cursor: null }
+          : { items: [other], next_cursor: 'older' },
+      );
+    });
+
+    const user = open('/audit', admin);
+    await user.type(await screen.findByRole('searchbox', undefined, LONG), target!.email);
+    await user.click(await screen.findByRole('button', { name: 'Tìm trong nhật ký cũ hơn' }));
+    expect(new URLSearchParams(window.location.search).get('q')).toBe(target!.email);
+    expect(await screen.findByText(acting.reason)).toBeVisible();
+    expect(screen.queryByText(other.reason)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: acting.reason })).not.toBeInTheDocument();
+
+    const row = await screen.findByRole('row', { name: new RegExp(REASON) });
+    expect(within(row).queryByText(/Mã đối chiếu:/)).not.toBeInTheDocument();
+    const reason = within(row).getByRole('button', { name: REASON });
+    await user.hover(reason);
+    const reference = entry!.correlation_id!;
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      `Nhấn để sao chép mã đối chiếu: ${reference.slice(0, 8)}…${reference.slice(-8)}`,
+    );
+    await user.click(reason);
+    expect(await navigator.clipboard.readText()).toBe(reference);
   });
 });

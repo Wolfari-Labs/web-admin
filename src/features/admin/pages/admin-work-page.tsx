@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Badge, Skeleton } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
+import { Select, SelectOption } from '@/components/ui/select';
 import { toast } from '@/components/ui/toaster';
 import { isApiError } from '@/lib/api/client';
-import type { AdminHealth, RestartInput } from '../admin-repository';
-import { cell, PagedTable, PageHeader, Panel, Select } from '../components';
+import type { AdminEvent, AdminHealth, AdminOperation, RestartInput } from '../admin-repository';
+import { PagedTable, PageHeader, Panel } from '../components';
 import {
   useAdminEvents,
   useAdminHealth,
@@ -35,9 +36,31 @@ type Work = { name: string } & (
 );
 type State<V extends keyof typeof STATES> = (typeof STATES)[V][number];
 
-function WorkBadge({ state }: { state: State<keyof typeof STATES> }) {
+function WorkStatus({
+  state,
+  nextAt,
+  retrying = false,
+}: {
+  state: State<keyof typeof STATES>;
+  nextAt: string | null;
+  retrying?: boolean;
+}) {
   const { t } = useTranslation();
-  return <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>;
+  const when = useWhen();
+  const manual = state === 'FAILED' || state === 'NEEDS_REVIEW';
+  const schedule = retrying ? 'admin.work.schedule.retryAt' : 'admin.work.schedule.runAt';
+  return (
+    <div className="grid max-w-36 justify-items-start gap-1 @min-[44rem]:max-w-none">
+      <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {manual
+          ? t('admin.work.schedule.manual')
+          : nextAt
+            ? t(schedule, { time: when(nextAt) })
+            : t('admin.work.schedule.automatic')}
+      </span>
+    </div>
+  );
 }
 
 function Events({
@@ -55,53 +78,77 @@ function Events({
     <PagedTable
       label={t('admin.work.views.events')}
       columns={[
-        t('admin.work.event'),
-        t('admin.users.columns.status'),
-        t('admin.work.error'),
-        t('admin.work.attempts'),
-        t('admin.audit.columns.at'),
-        t('admin.work.action'),
+        {
+          label: t('admin.work.event'),
+          mobile: 'primary',
+          render: (event) => (
+            <>
+              <span className="block font-semibold">{event.event_type}</span>
+              {event.trip_id && (
+                <Link
+                  to={`/trips/${event.trip_id}`}
+                  className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  {t('admin.work.openTrip')}
+                </Link>
+              )}
+            </>
+          ),
+        },
+        {
+          label: t('admin.users.columns.status'),
+          mobile: 'status',
+          render: (event) => (
+            <WorkStatus
+              state={event.status}
+              nextAt={event.next_attempt_at}
+              retrying={event.attempt_count > 0}
+            />
+          ),
+        },
+        {
+          label: t('admin.work.error'),
+          render: (event) => event.error ?? t('admin.work.noError'),
+        },
+        {
+          label: t('admin.work.attempts'),
+          className: 'tabular-nums',
+          render: (event) => event.attempt_count,
+        },
+        {
+          label: t('admin.audit.columns.at'),
+          className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
+          render: (event) => when(event.created_at),
+        },
+        ...(state === 'FAILED'
+          ? [
+              {
+                label: t('admin.work.action'),
+                mobile: 'action' as const,
+                render: (event: AdminEvent) =>
+                  event.status === 'FAILED' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onRestart({
+                          kind: 'event',
+                          id: event.event_id,
+                          service,
+                          name: event.event_type,
+                        })
+                      }
+                    >
+                      {t('admin.work.restart.event.button')}
+                    </Button>
+                  ),
+              },
+            ]
+          : []),
       ]}
       query={useAdminEvents({ service, status: state })}
       empty={t('admin.work.none')}
-      row={(event) => (
-        <tr key={event.event_id} className="hover:bg-surface-muted/60">
-          <td className={cell}>
-            <span className="block font-semibold">{event.event_type}</span>
-            {event.trip_id && (
-              <Link
-                to={`/trips/${event.trip_id}`}
-                className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground"
-              >
-                {t('admin.work.openTrip')}
-              </Link>
-            )}
-          </td>
-          <td className={cell}>
-            <WorkBadge state={state} />
-          </td>
-          <td className={`${cell} min-w-48 break-words`}>
-            {event.error ?? t('admin.work.noError')}
-          </td>
-          <td className={`${cell} tabular-nums`}>{event.attempt_count}</td>
-          <td className={`${cell} whitespace-nowrap tabular-nums`}>{when(event.created_at)}</td>
-          <td className={cell}>
-            {event.status === 'FAILED' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onRestart({ kind: 'event', id: event.event_id, service, name: event.event_type })
-                }
-              >
-                {t('admin.work.restart.event.button')}
-              </Button>
-            ) : (
-              t('admin.work.automatic')
-            )}
-          </td>
-        </tr>
-      )}
+      rowKey={(event) => event.event_id}
     />
   );
 }
@@ -119,55 +166,71 @@ function Operations({
     <PagedTable
       label={t('admin.work.views.operations')}
       columns={[
-        t('admin.work.operation'),
-        t('admin.users.columns.status'),
-        t('admin.audit.columns.actor'),
-        t('admin.work.attempts'),
-        t('admin.audit.columns.at'),
-        t('admin.work.action'),
+        {
+          label: t('admin.work.operation'),
+          mobile: 'primary',
+          render: (operation) => (
+            <>
+              <span className="block font-semibold">{operation.type}</span>
+              <Link
+                to={`/trips/${operation.trip_id}`}
+                className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                {operation.trip_name ?? t('admin.work.openTrip')}
+              </Link>
+            </>
+          ),
+        },
+        {
+          label: t('admin.users.columns.status'),
+          mobile: 'status',
+          render: (operation) => (
+            <WorkStatus state={operation.state} nextAt={operation.next_retry_at} retrying />
+          ),
+        },
+        {
+          label: t('admin.audit.columns.actor'),
+          render: (operation) =>
+            operation.actor_name ?? operation.actor_user_id ?? t('admin.work.system'),
+        },
+        {
+          label: t('admin.work.attempts'),
+          className: 'tabular-nums',
+          render: (operation) => operation.retry_count,
+        },
+        {
+          label: t('admin.audit.columns.at'),
+          className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
+          render: (operation) => when(operation.started_at),
+        },
+        ...(state === 'NEEDS_REVIEW'
+          ? [
+              {
+                label: t('admin.work.action'),
+                mobile: 'action' as const,
+                render: (operation: AdminOperation) =>
+                  operation.state === 'NEEDS_REVIEW' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onRestart({
+                          kind: 'operation',
+                          id: operation.operation_id,
+                          name: operation.type,
+                        })
+                      }
+                    >
+                      {t('admin.work.restart.operation.button')}
+                    </Button>
+                  ),
+              },
+            ]
+          : []),
       ]}
       query={useAdminOperations({ state })}
       empty={t('admin.work.none')}
-      row={(operation) => (
-        <tr key={operation.operation_id} className="hover:bg-surface-muted/60">
-          <td className={cell}>
-            <span className="block font-semibold">{operation.type}</span>
-            <Link
-              to={`/trips/${operation.trip_id}`}
-              className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground"
-            >
-              {operation.trip_name ?? t('admin.work.openTrip')}
-            </Link>
-          </td>
-          <td className={cell}>
-            <WorkBadge state={state} />
-          </td>
-          <td className={cell}>
-            {operation.actor_name ?? operation.actor_user_id ?? t('admin.work.system')}
-          </td>
-          <td className={`${cell} tabular-nums`}>{operation.retry_count}</td>
-          <td className={`${cell} whitespace-nowrap tabular-nums`}>{when(operation.started_at)}</td>
-          <td className={cell}>
-            {operation.state === 'NEEDS_REVIEW' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onRestart({
-                    kind: 'operation',
-                    id: operation.operation_id,
-                    name: operation.type,
-                  })
-                }
-              >
-                {t('admin.work.restart.operation.button')}
-              </Button>
-            ) : (
-              t('admin.work.automatic')
-            )}
-          </td>
-        </tr>
-      )}
+      rowKey={(operation) => operation.operation_id}
     />
   );
 }
@@ -179,25 +242,37 @@ function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jo
     <PagedTable
       label={t('admin.work.views.jobs')}
       columns={[
-        t('admin.work.kind'),
-        t('admin.users.columns.status'),
-        t('admin.work.error'),
-        t('admin.work.attempts'),
-        t('admin.audit.columns.at'),
+        {
+          label: t('admin.work.kind'),
+          mobile: 'primary',
+          className: 'font-semibold',
+          render: (job) => t(`admin.work.kinds.${job.kind}`),
+        },
+        {
+          label: t('admin.users.columns.status'),
+          mobile: 'status',
+          render: (job) => (
+            <WorkStatus state={job.state} nextAt={job.due_at} retrying={job.state === 'RETRYING'} />
+          ),
+        },
+        {
+          label: t('admin.work.error'),
+          render: (job) => job.error ?? t('admin.work.noError'),
+        },
+        {
+          label: t('admin.work.attempts'),
+          className: 'tabular-nums',
+          render: (job) => job.attempt_count,
+        },
+        {
+          label: t('admin.audit.columns.at'),
+          className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
+          render: (job) => when(job.created_at),
+        },
       ]}
       query={useAdminJobs({ state, ...(kind ? { kind } : {}) })}
       empty={t('admin.work.none')}
-      row={(job) => (
-        <tr key={job.id} className="hover:bg-surface-muted/60">
-          <td className={`${cell} font-semibold`}>{t(`admin.work.kinds.${job.kind}`)}</td>
-          <td className={cell}>
-            <WorkBadge state={state} />
-          </td>
-          <td className={`${cell} min-w-48 break-words`}>{job.error ?? t('admin.work.noError')}</td>
-          <td className={`${cell} tabular-nums`}>{job.attempt_count}</td>
-          <td className={`${cell} whitespace-nowrap tabular-nums`}>{when(job.created_at)}</td>
-        </tr>
-      )}
+      rowKey={(job) => job.id}
     />
   );
 }
@@ -301,11 +376,16 @@ export function AdminWorkPage() {
   const field = (key: string, value: string, options: [string, string][], label: string) => (
     <div className="grid w-full gap-1.5 sm:w-auto">
       <Label htmlFor={`work-${key}`}>{label}</Label>
-      <Select id={`work-${key}`} value={value} onChange={(event) => set(key, event.target.value)}>
+      <Select
+        id={`work-${key}`}
+        value={value}
+        onValueChange={(next) => set(key, next)}
+        className="sm:w-48"
+      >
         {options.map(([option, text]) => (
-          <option key={option} value={option}>
+          <SelectOption key={option} value={option}>
             {text}
-          </option>
+          </SelectOption>
         ))}
       </Select>
     </div>

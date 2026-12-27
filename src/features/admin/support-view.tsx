@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/card';
 import { formatVnd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { FinanceSupportView, PlanSupportView, SupportView } from './admin-repository';
@@ -65,9 +66,16 @@ function Plan({ view }: { view: PlanSupportView }) {
         {view.activities.map((item) => (
           <tr key={item.id}>
             <td className={cell}>
-              <span className="block font-semibold">{item.title}</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="min-w-0 font-semibold wrap-anywhere">{item.title}</span>
+                <Badge tone={item.status === 'COMPLETED' ? 'success' : 'neutral'}>
+                  {t(`admin.support.activityStatus.${item.status}`)}
+                </Badge>
+              </div>
               {item.location_name && (
-                <span className="block text-muted-foreground">{item.location_name}</span>
+                <span className="block wrap-anywhere text-muted-foreground">
+                  {item.location_name}
+                </span>
               )}
             </td>
             <td className={`${cell} tabular-nums`}>

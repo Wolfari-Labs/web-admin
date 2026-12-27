@@ -18,7 +18,7 @@ export function PageHeader({
 }: {
   back?: { to: string; label: string };
   title: string;
-  body?: string;
+  body?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -37,7 +37,7 @@ export function PageHeader({
           <h1 className="font-display text-2xl leading-tight font-bold break-words text-ink">
             {title}
           </h1>
-          {body && <p className="break-words text-muted-foreground">{body}</p>}
+          {body && <div className="break-words text-muted-foreground">{body}</div>}
         </div>
         {children}
       </div>
@@ -157,27 +157,34 @@ export function Facts({ items }: { items: [label: string, value: ReactNode][] })
 }
 
 export function SearchBox({
+  id,
   label,
+  placeholder = label,
   value,
   onChange,
+  className,
 }: {
+  id?: string;
   label: string;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
-    <div className="relative w-full sm:w-80">
+    <div className={cn('relative w-full sm:w-80', className)}>
       <Search
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
       <Input
+        id={id}
         type="search"
         maxLength={100}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        placeholder={label}
+        placeholder={placeholder}
         className="pl-9 text-sm"
       />
     </div>
@@ -186,16 +193,32 @@ export function SearchBox({
 
 export const cell = 'px-5 py-2.5 align-middle';
 
-/** Table shell with loading, error, empty and "load more" states. Scrolls sideways on phones. */
+type TableColumn<T> = {
+  label: string;
+  render: (item: T) => ReactNode;
+  mobile?: 'primary' | 'status' | 'action';
+  className?: string;
+};
+
+const mobileCell = {
+  primary: 'col-start-1 row-start-1',
+  status: 'col-start-2 row-start-1',
+  action: 'col-span-full pt-1',
+  detail: 'col-span-full grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3',
+};
+
+/** Keeps the same rows and actions when the table becomes a stacked list. */
 export function PagedTable<T>({
   label,
   columns,
   query,
   empty,
-  row,
+  emptyBeforeMore,
+  moreLabel,
+  rowKey,
 }: {
   label: string;
-  columns: string[];
+  columns: TableColumn<T>[];
   query: {
     data?: { pages: Page<T>[] };
     isPending: boolean;
@@ -208,7 +231,9 @@ export function PagedTable<T>({
     fetchNextPage(): unknown;
   };
   empty: string;
-  row: (item: T) => ReactNode;
+  emptyBeforeMore?: string;
+  moreLabel?: string;
+  rowKey: (item: T) => string;
 }) {
   const { t } = useTranslation();
   if (query.isPending)
@@ -222,70 +247,100 @@ export function PagedTable<T>({
   if (query.isError && !query.data)
     return <ErrorState error={query.error} onRetry={() => void query.refetch()} className="m-4" />;
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const moreFailed = query.isError && (
+    <span role="alert" className="text-sm text-danger">
+      {t('admin.table.moreFailed')}
+    </span>
+  );
+  const more = query.hasNextPage && (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={query.isPlaceholderData}
+      loading={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      {moreLabel ?? t('admin.table.more')}
+    </Button>
+  );
   if (!items.length)
     return (
-      <p role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">
-        {empty}
-      </p>
+      <div className="grid justify-items-center gap-3 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p role="status">{query.hasNextPage ? (emptyBeforeMore ?? empty) : empty}</p>
+        {moreFailed}
+        {more}
+      </div>
     );
   return (
     <>
       <div
-        role="region"
-        aria-label={label}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need focus here for native horizontal scrolling.
-        tabIndex={0}
-        className={cn(
-          'relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-          query.isPlaceholderData && 'opacity-60',
-        )}
+        className={cn('@container', query.isPlaceholderData && 'opacity-60')}
         aria-busy={query.isPlaceholderData || undefined}
       >
-        <table aria-label={label} className="w-full min-w-[44rem] text-left text-sm">
-          <thead className="border-b border-border bg-surface-muted/60 text-xs text-muted-foreground">
-            <tr>
-              {columns.map((column) => (
-                <th key={column} scope="col" className="px-5 py-2 font-medium">
-                  {column}
+        <table
+          role="table"
+          aria-label={label}
+          className="block w-full text-left text-sm @min-[44rem]:table"
+        >
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Keep table semantics when CSS changes the display type. */}
+          <thead
+            role="rowgroup"
+            className="sr-only border-b border-border bg-surface-muted/60 text-xs text-muted-foreground @min-[44rem]:not-sr-only @min-[44rem]:table-header-group"
+          >
+            <tr role="row">
+              {columns.map(({ label }) => (
+                <th key={label} role="columnheader" scope="col" className="px-5 py-2 font-medium">
+                  {label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">{items.map(row)}</tbody>
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Keep table semantics when CSS changes the display type. */}
+          <tbody
+            role="rowgroup"
+            className="block divide-y divide-border @min-[44rem]:table-row-group"
+          >
+            {items.map((item) => (
+              <tr
+                key={rowKey(item)}
+                role="row"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 hover:bg-surface-muted/60 @min-[44rem]:table-row"
+              >
+                {columns.map(({ label, render, mobile, className }) => (
+                  /* eslint-disable jsx-a11y/no-interactive-element-to-noninteractive-role -- A cell keeps its table role when displayed as a grid item. */
+                  <td
+                    key={label}
+                    role="cell"
+                    className={cn(
+                      'min-w-0 wrap-anywhere @min-[44rem]:table-cell @min-[44rem]:px-5 @min-[44rem]:py-2.5 @min-[44rem]:align-middle',
+                      mobileCell[mobile ?? 'detail'],
+                      className,
+                    )}
+                  >
+                    {!mobile && (
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground @min-[44rem]:hidden"
+                      >
+                        {label}
+                      </span>
+                    )}
+                    <div className="min-w-0">{render(item)}</div>
+                  </td>
+                  /* eslint-enable jsx-a11y/no-interactive-element-to-noninteractive-role */
+                ))}
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
         <span role="status" className="text-sm text-muted-foreground tabular-nums">
           {t('admin.table.shown', { count: items.length })}
         </span>
-        {query.isError && (
-          <span role="alert" className="text-sm text-danger">
-            {t('admin.table.moreFailed')}
-          </span>
-        )}
-        {query.hasNextPage && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={query.isFetchingNextPage}
-            onClick={() => void query.fetchNextPage()}
-          >
-            {t('admin.table.more')}
-          </Button>
-        )}
+        {moreFailed}
+        {more}
       </div>
     </>
-  );
-}
-
-export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return (
-    <select
-      className={cn(
-        'min-h-10 rounded-md border border-input bg-surface px-3 text-sm text-foreground focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none',
-        className,
-      )}
-      {...props}
-    />
   );
 }

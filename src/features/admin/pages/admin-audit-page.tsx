@@ -1,10 +1,12 @@
-import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { Select, SelectOption } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import type { AuditAction, AuditFilter } from '../admin-repository';
 import { AuditTable } from '../audit-table';
-import { PageHeader, Panel, Select } from '../components';
+import { PageHeader, Panel, SearchBox } from '../components';
+import { useUrlFilters } from '../use-url-filters';
 
 const ACTIONS = [
   'USER_LOCKED',
@@ -16,6 +18,7 @@ const ACTIONS = [
 ] as const satisfies AuditAction[];
 
 const SERVICES = ['identity', 'trip', 'finance', 'travel', 'automation'] as const;
+const field = 'grid min-w-0 gap-1.5';
 
 /** A day in Vietnam; `after` moves to the next midnight, because `to` is exclusive. */
 function midnight(day: string | null, after = 0): string | undefined {
@@ -26,10 +29,10 @@ function midnight(day: string | null, after = 0): string | undefined {
 
 export function AdminAuditPage() {
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
+  const { params, q, text, setText, setFilter, clear } = useUrlFilters();
   const service = SERVICES.find((value) => value === params.get('service')) ?? 'identity';
-  const action =
-    service === 'identity' ? ACTIONS.find((value) => value === params.get('action')) : undefined;
+  const hasActions = service === 'identity';
+  const action = hasActions ? ACTIONS.find((value) => value === params.get('action')) : undefined;
   const from = midnight(params.get('from'));
   const to = midnight(params.get('to'), 1);
   const filter: AuditFilter = {
@@ -38,71 +41,92 @@ export function AdminAuditPage() {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   };
-  const set = (key: string, value: string) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
   return (
     <>
       <PageHeader title={t('admin.audit.title')} body={t('admin.audit.body')} />
       <Panel>
-        <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3">
-          <div className="grid w-full gap-1.5 sm:w-auto">
-            <Label htmlFor="audit-service">{t('admin.audit.log')}</Label>
-            <Select
-              id="audit-service"
-              value={service}
-              onChange={(event) => set('service', event.target.value)}
+        <div className="@container border-b border-border px-5 py-3">
+          <div
+            className={cn(
+              'grid items-end gap-3 @min-[28rem]:grid-cols-2',
+              hasActions
+                ? '@min-[58rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.8fr)]'
+                : '@min-[48rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.5fr)]',
+            )}
+          >
+            <div
+              className={cn(field, hasActions && '@min-[28rem]:col-span-2 @min-[40rem]:col-span-1')}
             >
-              {SERVICES.map((value) => (
-                <option key={value} value={value}>
-                  {t(`admin.audit.logs.${value}`)}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {service === 'identity' && (
-            <div className="grid w-full gap-1.5 sm:w-auto">
-              <Label htmlFor="audit-action">{t('admin.audit.columns.action')}</Label>
+              <Label htmlFor="audit-search">{t('admin.audit.searchLabel')}</Label>
+              <SearchBox
+                id="audit-search"
+                label={t('admin.audit.searchLabel')}
+                placeholder={t('admin.audit.search')}
+                value={text}
+                onChange={setText}
+                className="sm:w-full"
+              />
+            </div>
+            <div className={field}>
+              <Label htmlFor="audit-service">{t('admin.audit.log')}</Label>
               <Select
-                id="audit-action"
-                value={action ?? ''}
-                onChange={(event) => set('action', event.target.value)}
+                id="audit-service"
+                value={service}
+                onValueChange={(value) => setFilter('service', value)}
               >
-                <option value="">{t('admin.audit.anyAction')}</option>
-                {ACTIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`admin.audit.actions.${value}`)}
-                  </option>
+                {SERVICES.map((value) => (
+                  <SelectOption key={value} value={value}>
+                    {t(`admin.audit.logs.${value}`)}
+                  </SelectOption>
                 ))}
               </Select>
             </div>
-          )}
-          {(['from', 'to'] as const).map((key) => (
-            <div key={key} className="grid gap-1.5">
-              <Label htmlFor={`audit-${key}`}>{t(`admin.audit.${key}`)}</Label>
-              <Input
-                id={`audit-${key}`}
-                type="date"
-                value={params.get(key) ?? ''}
-                onChange={(event) => set(key, event.target.value)}
-                className="w-40 text-sm"
-              />
+            {hasActions && (
+              <div className={field}>
+                <Label htmlFor="audit-action">{t('admin.audit.columns.action')}</Label>
+                <Select
+                  id="audit-action"
+                  value={action ?? ''}
+                  onValueChange={(value) => setFilter('action', value)}
+                >
+                  <SelectOption value="">{t('admin.audit.anyAction')}</SelectOption>
+                  {ACTIONS.map((value) => (
+                    <SelectOption key={value} value={value}>
+                      {t(`admin.audit.actions.${value}`)}
+                    </SelectOption>
+                  ))}
+                </Select>
+              </div>
+            )}
+            <div
+              className={cn(
+                'grid min-w-0 gap-3 @min-[19rem]:grid-cols-2 @min-[28rem]:col-span-2',
+                hasActions ? '@min-[40rem]:col-span-1' : '@min-[48rem]:col-span-1',
+              )}
+            >
+              {(['from', 'to'] as const).map((key) => (
+                <div key={key} className={field}>
+                  <Label htmlFor={`audit-${key}`}>{t(`admin.audit.${key}`)}</Label>
+                  <Input
+                    id={`audit-${key}`}
+                    type="date"
+                    value={params.get(key) ?? ''}
+                    onChange={(event) => setFilter(key, event.target.value)}
+                    className="min-w-0 text-sm"
+                  />
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
           {params.size > 0 && (
-            <Button variant="ghost" onClick={() => setParams({}, { replace: true })}>
-              {t('admin.clearFilters')}
-            </Button>
+            <div className="mt-2 flex justify-end">
+              <Button size="sm" variant="ghost" onClick={clear}>
+                {t('admin.clearFilters')}
+              </Button>
+            </div>
           )}
         </div>
-        <AuditTable filter={filter} empty={t('admin.audit.none')} />
+        <AuditTable filter={filter} search={q} empty={t('admin.audit.none')} />
       </Panel>
     </>
   );
