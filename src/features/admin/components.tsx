@@ -304,7 +304,7 @@ export function PagedTable<T>({
               <tr
                 key={rowKey(item)}
                 role="row"
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 hover:bg-surface-muted/60 @min-[44rem]:table-row"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-5 py-3 hover:bg-surface-muted/60 @min-[44rem]:table-row"
               >
                 {columns.map(({ label, render, mobile, className }) => (
                   /* eslint-disable jsx-a11y/no-interactive-element-to-noninteractive-role -- A cell keeps its table role when displayed as a grid item. */

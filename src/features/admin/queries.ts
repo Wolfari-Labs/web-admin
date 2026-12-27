@@ -15,6 +15,7 @@ import type {
   EventFilter,
   JobFilter,
   OperationFilter,
+  PaymentFilter,
   ProviderChange,
   RestartInput,
   SupportScope,
@@ -45,6 +46,7 @@ export const adminKeys = {
   events: (filter: EventFilter) => [...all, 'events', filter] as const,
   operations: (filter: OperationFilter) => [...all, 'operations', filter] as const,
   jobs: (filter: JobFilter) => [...all, 'jobs', filter] as const,
+  payments: (filter: PaymentFilter) => [...all, 'payments', filter] as const,
   recentActions: () => [...all, 'audit', 'recent'] as const,
   audit: (filter: AuditFilter, search: string) => [...all, 'audit', filter, search] as const,
 };
@@ -170,6 +172,15 @@ export function useAdminJobs(filter: JobFilter) {
   });
 }
 
+export function useAdminPayments(filter: PaymentFilter) {
+  const admin = useAdminRepository();
+  return useInfiniteQuery({
+    queryKey: adminKeys.payments(filter),
+    queryFn: ({ pageParam, signal }) => admin.payments(filter, pageParam, signal),
+    ...paging,
+  });
+}
+
 export function useRestart() {
   const admin = useAdminRepository();
   const queryClient = useQueryClient();
@@ -211,26 +222,14 @@ export function useAdminAudit(filter: AuditFilter, search: string) {
   });
 }
 
-const LOGS = ['identity', 'trip', 'finance', 'travel', 'automation'] as const;
 const RECENT = 6;
 
-/** Newest actions of every log together; `unread` names the logs that did not answer. */
+/** Newest actions of every log together; `unavailable` names the logs that did not answer. */
 export function useRecentActions() {
   const admin = useAdminRepository();
   return useQuery({
     queryKey: adminKeys.recentActions(),
-    queryFn: async ({ signal }) => {
-      const logs = await Promise.allSettled(
-        LOGS.map((service) => admin.audit({ service, limit: RECENT }, undefined, signal)),
-      );
-      return {
-        items: logs
-          .flatMap((log) => (log.status === 'fulfilled' ? log.value.items : []))
-          .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))
-          .slice(0, RECENT),
-        unread: LOGS.filter((_, i) => logs[i]?.status === 'rejected'),
-      };
-    },
+    queryFn: ({ signal }) => admin.audit({ service: 'all', limit: RECENT }, undefined, signal),
   });
 }
 

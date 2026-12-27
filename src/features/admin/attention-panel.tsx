@@ -70,6 +70,12 @@ function useIssueText() {
           effect: t(`admin.attention.job.${issue.job}.effect`),
           to: `/work?view=jobs&kind=${issue.job}`,
         };
+      case 'payments':
+        return {
+          title: t('admin.attention.payments.title', { count: issue.count }),
+          effect: t('admin.attention.payments.effect'),
+          to: '/payments',
+        };
       case 'dead':
         return {
           title: t('admin.attention.dead.title', {
@@ -218,7 +224,9 @@ export function AttentionPanel({ className }: { className?: string }) {
               ? 'work'
               : to === '/providers'
                 ? 'providers'
-                : 'health';
+                : to === '/payments'
+                  ? 'payments'
+                  : 'health';
             return (
               <li key={issue.id} className="flex flex-1">
                 <Link

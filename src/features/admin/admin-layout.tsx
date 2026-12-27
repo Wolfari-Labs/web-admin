@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
+  BanknoteX,
   ChevronLeft,
   History,
   LayoutDashboard,
@@ -39,6 +40,7 @@ const GROUPS = [
     items: [
       { id: 'health', to: '/health', icon: Activity },
       { id: 'work', to: '/work', icon: ListRestart },
+      { id: 'payments', to: '/payments', icon: BanknoteX },
       { id: 'providers', to: '/providers', icon: Plug },
       { id: 'audit', to: '/audit', icon: History },
     ],

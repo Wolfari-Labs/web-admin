@@ -38,6 +38,13 @@ export function WorkTable({ health }: { health: AdminHealth }) {
         to: `/work?view=jobs&kind=${kind}`,
       };
     }),
+    {
+      id: 'payments',
+      name: t('admin.nav_items.payments'),
+      waiting: health.payments?.waiting_holder,
+      failed: health.payments?.unclaimed,
+      to: '/payments',
+    },
   ];
   const max = Math.max(1, ...rows.map((row) => (row.waiting ?? 0) + (row.failed ?? 0)));
   const bar = (row: (typeof rows)[number]) => (

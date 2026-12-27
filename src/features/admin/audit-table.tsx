@@ -8,6 +8,7 @@ import { PagedTable } from './components';
 import { actionTone, TONE_TEXT } from './status';
 import { useWhen } from './use-when';
 import { useAdminAudit } from './queries';
+import { useCodeName } from './use-code-name';
 
 function AuditReason({
   reason,
@@ -72,7 +73,9 @@ export function AuditTable({
   const { t } = useTranslation();
   const hintId = useId();
   const when = useWhen();
+  const codeName = useCodeName();
   const audit = useAdminAudit(filter, search);
+  const unavailable = [...new Set(audit.data?.pages.flatMap((page) => page.unavailable))];
   const table = (
     <PagedTable
       label={t('admin.audit.title')}
@@ -91,7 +94,7 @@ export function AuditTable({
               <span className={`block font-semibold ${TONE_TEXT[actionTone(entry.action)]}`}>
                 {t(`admin.audit.actions.${entry.action}`)}
               </span>
-              {entry.detail && <span className="block">{entry.detail}</span>}
+              {entry.detail && <span className="block">{codeName('types', entry.detail)}</span>}
               {entry.target.type !== 'USER' && entry.target.type !== 'TRIP' ? (
                 <span className="block text-xs break-all text-muted-foreground">
                   {entry.target.id}
@@ -135,6 +138,16 @@ export function AuditTable({
       <span id={hintId} hidden>
         {t('admin.audit.copyReferenceHint')}
       </span>
+      {unavailable.length > 0 && (
+        <p
+          role="status"
+          className="border-b border-border px-5 py-3 text-sm font-medium text-danger"
+        >
+          {t('admin.overview.activity.unread', {
+            names: unavailable.map((name) => t(`admin.audit.logs.${name}`)).join(', '),
+          })}
+        </p>
+      )}
       {table}
     </Tooltip.Provider>
   );

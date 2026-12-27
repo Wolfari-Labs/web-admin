@@ -47,6 +47,16 @@ describe('admin API repository', () => {
       ['/api/v1/admin/users/id-1/lock', JSON.stringify({ reason: REASON, expected_version: 4 })],
       ['/api/v1/admin/users/id-1/revoke-sessions', JSON.stringify({ reason: REASON })],
     ]);
+
+    fetchMock.mockClear();
+    await admin.restart({ kind: 'job', id: 'job-1', reason: REASON });
+    await admin.payments({ state: 'WAITING_HOLDER' });
+    await admin.users({ role: 'ADMIN', verified: false });
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.body])).toEqual([
+      ['/api/v1/admin/jobs/job-1/retry', JSON.stringify({ reason: REASON })],
+      ['/api/v1/admin/payments?state=WAITING_HOLDER', undefined],
+      ['/api/v1/admin/users?role=ADMIN&verified=false', undefined],
+    ]);
   });
 });
 
@@ -203,7 +213,10 @@ describe('admin console', () => {
     await user.click(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG));
     await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText(REASON)).toBeVisible();
-    expect(screen.queryByLabelText('Thao tác')).not.toBeInTheDocument();
+    // Only what this log records can be chosen.
+    await user.click(screen.getByRole('combobox', { name: 'Thao tác' }));
+    expect(await screen.findByRole('option', { name: 'Xem hỗ trợ' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Khoá tài khoản' })).not.toBeInTheDocument();
   });
 
   it('keeps the typed reason when a support view fails and offers no fund view without a fund', async () => {
@@ -246,6 +259,64 @@ describe('admin console', () => {
     await user.click(await screen.findByRole('option', { name: 'Quỹ' }));
     expect(await screen.findByText('Phát lại sự kiện')).toBeVisible();
     expect(screen.getByText('ContributionConfirmed')).toBeVisible();
+  });
+
+  it('shows what was meant for one account and runs a failed email again with a reason', async () => {
+    const admin = createMockAdminRepository();
+    const [account] = (await admin.users({ q: 'giabao' })).items;
+    const restart = vi.spyOn(admin, 'restart');
+    const user = open(`/users/${account!.id}`, admin);
+    const table = await screen.findByRole('table', { name: 'Email, thông báo và lời nhắc' }, LONG);
+    expect(within(table).getByRole('row', { name: /Lời mời vào chuyến.*Đã gửi/ })).toBeVisible();
+    // Not sent because it was read already: no alarm and nothing to run again.
+    const skipped = within(table).getByRole('row', { name: /Không cần làm nữa/ });
+    expect(within(skipped).queryByRole('button')).not.toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Chạy lại' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Chạy lại Email tài khoản?' });
+    await user.type(within(dialog).getByRole('textbox'), REASON);
+    await user.click(within(dialog).getByRole('button', { name: 'Chạy lại' }));
+    expect(await within(table).findByText('Chưa chạy')).toBeVisible();
+    expect(restart).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'job', reason: REASON }),
+    );
+    expect(within(table).queryByRole('button', { name: 'Chạy lại' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Nhật ký' }));
+    const log = await screen.findByRole('table', { name: 'Nhật ký' }, LONG);
+    expect(
+      within(log).getByRole('row', { name: /Chạy lại tác vụ\s*Email tài khoản/ }),
+    ).toBeVisible();
+  });
+
+  it('lists money without a fund, and hides the amount once a fund is known', async () => {
+    const user = open('/health');
+    await user.click(
+      await screen.findByRole('link', { name: 'Tiền chưa ghi nhận: xem 2 việc lỗi' }, LONG),
+    );
+    const table = await screen.findByRole('table', { name: 'Tiền chưa ghi nhận' }, LONG);
+    expect(within(table).getByRole('row', { name: /Mã đóng góp không tồn tại/ })).toHaveTextContent(
+      /500\.000/,
+    );
+    const known = within(table).getByRole('row', { name: /Thanh toán đến muộn/ });
+    expect(known).toHaveTextContent('Xem trong quỹ');
+    expect(within(known).getByRole('link', { name: 'Mở chuyến đi' })).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Ai xử lý' }));
+    await user.click(await screen.findByRole('option', { name: 'Chờ người giữ quỹ' }));
+    expect(await screen.findByText('Sai số tiền')).toBeVisible();
+    expect(window.location.search).toBe('?state=WAITING_HOLDER');
+  });
+
+  it('opens unverified accounts from the overview and filters administrators', async () => {
+    const user = open('/');
+    await user.click(await screen.findByRole('link', { name: /người chưa xác minh email/ }, LONG));
+    const table = await screen.findByRole('table', { name: 'Người dùng' }, LONG);
+    expect(window.location.search).toBe('?status=ACTIVE&verified=false');
+    expect(within(table).queryByText('Đã xác minh')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo xác minh email' }));
+    await user.click(await screen.findByRole('option', { name: 'Mọi email' }));
+    await user.click(screen.getByRole('combobox', { name: 'Lọc theo vai trò' }));
+    await user.click(await screen.findByRole('option', { name: 'Quản trị viên' }));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    expect(within(table).getByRole('link', { name: 'Điều hành Wolfari' })).toBeVisible();
   });
 
   it('says so when an operation was already retried, and reloads the list', async () => {
@@ -394,14 +465,20 @@ describe('admin console', () => {
   it('lists the newest actions and names a log that did not answer', async () => {
     const admin = createMockAdminRepository();
     const audit = admin.audit.bind(admin);
-    vi.spyOn(admin, 'audit').mockImplementation((filter, cursor) =>
-      filter.service === 'finance' ? Promise.reject(new Error('down')) : audit(filter, cursor),
-    );
-    open('/', admin);
+    vi.spyOn(admin, 'audit').mockImplementation(async (filter, cursor) => ({
+      ...(await audit(filter, cursor)),
+      unavailable: ['finance'],
+    }));
+    const user = open('/', admin);
     const recent = await screen.findByRole('region', { name: 'Thao tác gần đây' }, LONG);
     expect(await within(recent).findByText('Khoá tài khoản')).toBeVisible();
     expect(within(recent).getByRole('link', { name: 'Trịnh Quốc Việt' })).toBeVisible();
     expect(within(recent).getByText('Không lấy được nhật ký: Quỹ.')).toBeVisible();
+    await user.click(within(recent).getByRole('link', { name: 'Xem nhật ký' }));
+    expect(await screen.findByRole('combobox', { name: 'Loại nhật ký' }, LONG)).toHaveTextContent(
+      'Mọi nhật ký',
+    );
+    expect(await screen.findByText('Không lấy được nhật ký: Quỹ.')).toBeVisible();
   });
 
   it('AD-16 marks work that could not be read, never as zero', async () => {
@@ -512,8 +589,8 @@ describe('admin console', () => {
       if (filter.limit !== 100) return read(filter, cursor, signal);
       return Promise.resolve(
         cursor === 'older'
-          ? { items: [entry!, acting], next_cursor: null }
-          : { items: [other], next_cursor: 'older' },
+          ? { items: [entry!, acting], next_cursor: null, unavailable: [] }
+          : { items: [other], next_cursor: 'older', unavailable: [] },
       );
     });
 

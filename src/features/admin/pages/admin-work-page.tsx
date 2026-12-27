@@ -2,23 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { Badge, Skeleton } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
 import { Select, SelectOption } from '@/components/ui/select';
-import { toast } from '@/components/ui/toaster';
-import { isApiError } from '@/lib/api/client';
-import type { AdminEvent, AdminHealth, AdminOperation, RestartInput } from '../admin-repository';
+import type { AdminEvent, AdminHealth, AdminOperation } from '../admin-repository';
 import { PagedTable, PageHeader, Panel } from '../components';
-import {
-  useAdminEvents,
-  useAdminHealth,
-  useAdminJobs,
-  useAdminOperations,
-  useRestart,
-} from '../queries';
-import { ReasonDialog } from '../reason-dialog';
-import { WORK_TONE } from '../status';
+import { useAdminEvents, useAdminHealth, useAdminOperations } from '../queries';
+import { JobsTable } from '../jobs-table';
+import { RestartDialog, type Work } from '../restart-dialog';
+import { useCodeName } from '../use-code-name';
 import { useWhen } from '../use-when';
+import { WorkStatus } from '../work-status';
 
 const VIEWS = ['events', 'operations', 'jobs'] as const;
 const SERVICES = ['identity', 'trip', 'finance'] as const;
@@ -27,41 +21,10 @@ const KINDS = ['EMAIL', 'PUSH', 'REMINDER', 'PRICE'] as const;
 const STATES = {
   events: ['FAILED', 'PENDING'],
   operations: ['NEEDS_REVIEW', 'PENDING_RECOVERY'],
-  jobs: ['FAILED', 'RETRYING', 'WAITING'],
+  jobs: ['FAILED', 'RETRYING', 'WAITING', 'SKIPPED'],
 } as const;
 
-type Work = { name: string } & (
-  | Omit<Extract<RestartInput, { kind: 'event' }>, 'reason'>
-  | Omit<Extract<RestartInput, { kind: 'operation' }>, 'reason'>
-);
 type State<V extends keyof typeof STATES> = (typeof STATES)[V][number];
-
-function WorkStatus({
-  state,
-  nextAt,
-  retrying = false,
-}: {
-  state: State<keyof typeof STATES>;
-  nextAt: string | null;
-  retrying?: boolean;
-}) {
-  const { t } = useTranslation();
-  const when = useWhen();
-  const manual = state === 'FAILED' || state === 'NEEDS_REVIEW';
-  const schedule = retrying ? 'admin.work.schedule.retryAt' : 'admin.work.schedule.runAt';
-  return (
-    <div className="grid max-w-36 justify-items-start gap-1 @min-[44rem]:max-w-none">
-      <Badge tone={WORK_TONE[state]}>{t(`admin.work.states.${state}`)}</Badge>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {manual
-          ? t('admin.work.schedule.manual')
-          : nextAt
-            ? t(schedule, { time: when(nextAt) })
-            : t('admin.work.schedule.automatic')}
-      </span>
-    </div>
-  );
-}
 
 function Events({
   service,
@@ -74,6 +37,7 @@ function Events({
 }) {
   const { t } = useTranslation();
   const when = useWhen();
+  const codeName = useCodeName();
   return (
     <PagedTable
       label={t('admin.work.views.events')}
@@ -107,8 +71,8 @@ function Events({
           ),
         },
         {
-          label: t('admin.work.error'),
-          render: (event) => event.error ?? t('admin.work.noError'),
+          label: t('admin.work.why'),
+          render: (event) => codeName('errors', event.error) ?? t('admin.work.noError'),
         },
         {
           label: t('admin.work.attempts'),
@@ -232,82 +196,6 @@ function Operations({
       empty={t('admin.work.none')}
       rowKey={(operation) => operation.operation_id}
     />
-  );
-}
-
-function Jobs({ kind, state }: { kind?: (typeof KINDS)[number]; state: State<'jobs'> }) {
-  const { t } = useTranslation();
-  const when = useWhen();
-  return (
-    <PagedTable
-      label={t('admin.work.views.jobs')}
-      columns={[
-        {
-          label: t('admin.work.kind'),
-          mobile: 'primary',
-          className: 'font-semibold',
-          render: (job) => t(`admin.work.kinds.${job.kind}`),
-        },
-        {
-          label: t('admin.users.columns.status'),
-          mobile: 'status',
-          render: (job) => (
-            <WorkStatus state={job.state} nextAt={job.due_at} retrying={job.state === 'RETRYING'} />
-          ),
-        },
-        {
-          label: t('admin.work.error'),
-          render: (job) => job.error ?? t('admin.work.noError'),
-        },
-        {
-          label: t('admin.work.attempts'),
-          className: 'tabular-nums',
-          render: (job) => job.attempt_count,
-        },
-        {
-          label: t('admin.audit.columns.at'),
-          className: 'tabular-nums @min-[44rem]:whitespace-nowrap',
-          render: (job) => when(job.created_at),
-        },
-      ]}
-      query={useAdminJobs({ state, ...(kind ? { kind } : {}) })}
-      empty={t('admin.work.none')}
-      rowKey={(job) => job.id}
-    />
-  );
-}
-
-function RestartDialog({ work, onClose }: { work: Work; onClose: () => void }) {
-  const { t } = useTranslation();
-  const restart = useRestart();
-  const { name, ...target } = work;
-  return (
-    <ReasonDialog
-      title={t(`admin.work.restart.${work.kind}.title`, { name })}
-      confirm={t(`admin.work.restart.${work.kind}.button`)}
-      pending={restart.isPending}
-      done={restart.isSuccess}
-      error={restart.error}
-      onClose={onClose}
-      onSubmit={(reason) =>
-        restart.mutate(
-          { ...target, reason },
-          {
-            onSuccess: () => {
-              toast({ title: t(`admin.work.restart.${work.kind}.done`), tone: 'success' });
-              onClose();
-            },
-            onError: (error) => {
-              if (!isApiError(error) || error.status !== 409) return;
-              toast({ title: t('admin.work.restart.conflict'), tone: 'error' });
-              onClose();
-            },
-          },
-        )
-      }
-    >
-      <p className="text-sm">{t(`admin.work.restart.${work.kind}.effect`)}</p>
-    </ReasonDialog>
   );
 }
 
@@ -444,7 +332,12 @@ export function AdminWorkPage() {
         ) : view === 'operations' ? (
           <Operations state={states.operations} onRestart={setWork} />
         ) : (
-          <Jobs kind={kind} state={states.jobs} />
+          <JobsTable
+            filter={{ state: states.jobs, ...(kind ? { kind } : {}) }}
+            label={t('admin.work.views.jobs')}
+            empty={t('admin.work.none')}
+            onRestart={setWork}
+          />
         )}
       </Panel>
       {work && <RestartDialog work={work} onClose={() => setWork(null)} />}
