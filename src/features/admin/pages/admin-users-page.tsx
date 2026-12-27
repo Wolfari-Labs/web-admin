@@ -97,9 +97,8 @@ export function AdminUsersPage() {
                     >
                       {user.full_name}
                     </Link>
-                    <span className="flex flex-wrap items-center gap-x-3 text-sm">
+                    <span className="block text-sm">
                       <UserCopy field="email" value={user.email} />
-                      <UserCopy field="id" value={user.id} compact />
                     </span>
                   </span>
                 </span>

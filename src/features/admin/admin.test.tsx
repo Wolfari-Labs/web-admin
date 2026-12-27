@@ -61,21 +61,20 @@ describe('admin API repository', () => {
 });
 
 describe('admin console', () => {
-  it('copies both user identifiers in the list and account detail', async () => {
+  it('copies email in the list and exposes the user ID only in account detail', async () => {
     const admin = createMockAdminRepository();
     const [account] = (await admin.users({ q: 'giabao@' })).items;
     const user = open('/users', admin);
-    for (const page of ['list', 'detail']) {
-      if (page === 'detail')
-        await user.click(screen.getByRole('link', { name: account!.full_name }));
-      for (const [label, value] of [
-        ['Sao chép email', account!.email],
-        ['Sao chép ID người dùng', account!.id],
-      ] as const) {
-        await user.click(await screen.findByRole('button', { name: label + ' ' + value }, LONG));
-        expect(await navigator.clipboard.readText()).toBe(value);
-      }
-    }
+    const email = 'Sao chép email ' + account!.email;
+    const id = 'Sao chép ID người dùng ' + account!.id;
+    await user.click(await screen.findByRole('button', { name: email }, LONG));
+    expect(await navigator.clipboard.readText()).toBe(account!.email);
+    expect(screen.queryByRole('button', { name: id })).toBeNull();
+    await user.click(screen.getByRole('link', { name: account!.full_name }));
+    await user.click(await screen.findByRole('button', { name: id }, LONG));
+    expect(await navigator.clipboard.readText()).toBe(account!.id);
+    await user.click(screen.getByRole('button', { name: email }));
+    expect(await navigator.clipboard.readText()).toBe(account!.email);
   });
   it('warns from 80 percent and marks 90 percent critical', async () => {
     const admin = createMockAdminRepository();
