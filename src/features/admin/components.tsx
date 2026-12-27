@@ -18,7 +18,7 @@ export function PageHeader({
 }: {
   back?: { to: string; label: string };
   title: string;
-  body?: string;
+  body?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -37,7 +37,7 @@ export function PageHeader({
           <h1 className="font-display text-2xl leading-tight font-bold break-words text-ink">
             {title}
           </h1>
-          {body && <p className="break-words text-muted-foreground">{body}</p>}
+          {body && <div className="break-words text-muted-foreground">{body}</div>}
         </div>
         {children}
       </div>

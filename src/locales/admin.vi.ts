@@ -259,6 +259,9 @@ export const adminVi = {
   },
   trip: {
     back: 'Danh sách chuyến đi',
+    copyIdHint: 'Nhấn để sao chép mã chuyến đi',
+    idCopied: 'Đã sao chép mã chuyến đi.',
+    idCopyFailed: 'Không sao chép được mã chuyến đi.',
     info: 'Thông tin chuyến đi',
     dates: 'Thời gian đi',
     fund: 'Quỹ chung',

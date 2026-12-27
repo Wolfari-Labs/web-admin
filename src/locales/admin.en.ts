@@ -256,6 +256,9 @@ export const adminEn: typeof adminVi = {
   },
   trip: {
     back: 'All trips',
+    copyIdHint: 'Click to copy the trip ID',
+    idCopied: 'Trip ID copied.',
+    idCopyFailed: 'Could not copy the trip ID.',
     info: 'Trip details',
     dates: 'Travel dates',
     fund: 'Shared fund',
